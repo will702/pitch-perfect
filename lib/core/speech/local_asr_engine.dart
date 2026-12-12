@@ -25,6 +25,7 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
   Isolate? _isolate;
   ReceivePort? _rx;
   SendPort? _tx;
+  Completer<void>? _disposed;
   StreamController<SpeechRecognitionResult>? _out;
   StreamSubscription<AudioChunk>? _sub;
 
@@ -43,6 +44,8 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
         m.send(['init', paths.encoder, paths.decoder, paths.tokens, language]);
       } else if (m == 'ready') {
         if (!ready.isCompleted) ready.complete();
+      } else if (m == 'disposed') {
+        if (!(_disposed?.isCompleted ?? true)) _disposed?.complete();
       } else if (m is String && m.startsWith('error:')) {
         final e = StateError(m.substring(6));
         if (!ready.isCompleted) {
@@ -89,6 +92,19 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
   Future<void> dispose() async {
     await _sub?.cancel();
     _sub = null;
+
+    if (_tx != null) {
+      final disposed = Completer<void>();
+      _disposed = disposed;
+      _tx!.send(['dispose']);
+      try {
+        await disposed.future.timeout(const Duration(seconds: 2));
+      } on TimeoutException {
+        // Fallback to force-killing the isolate below.
+      }
+      _disposed = null;
+    }
+
     _isolate?.kill(priority: Isolate.immediate);
     _isolate = null;
     _rx?.close();
@@ -97,7 +113,7 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
     final out = _out;
     _out = null;
     if (out != null && !out.isClosed) await out.close();
-    await _progress.close();
+    if (!_progress.isClosed) await _progress.close();
   }
 
   // ---- isolate side ----
@@ -120,10 +136,22 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
               l[1] as int,
             );
           case 'flush':
-            w?.finalizeUtterance();
+            try {
+              w?.finalizeUtterance();
+            } catch (e) {
+              reply.send('error:$e');
+            }
+            w?.clear();
             reply.send('done');
           case 'reset':
             w?.clear();
+          case 'dispose':
+            try {
+              w?.dispose();
+            } catch (_) {}
+            w = null;
+            port.close();
+            reply.send('disposed');
         }
       } catch (e) {
         reply.send('error:$e');
@@ -174,12 +202,22 @@ class _Worker {
     _lastPartial = '';
   }
 
+  void dispose() {
+    _rec.free();
+  }
+
   void add(Float32List s, int tsMicros) {
+    if (s.isEmpty) return;
+
     var e = 0.0;
     for (final x in s) {
       e += x * x;
     }
     final voiced = sqrt(e / s.length) > _voiceRms;
+
+    if (_len + s.length > _maxSamples) {
+      finalizeUtterance();
+    }
 
     if (_voicedSamples == 0 && !voiced) {
       // Idle: keep only a short pre-roll so the first phoneme isn't clipped.
@@ -195,11 +233,13 @@ class _Worker {
     }
     _sinceDecode += s.length;
 
-    final silenceDone = _trailingSilence * 1000000 ~/ _sr >= _silenceToFinal.inMicroseconds;
+    final silenceDone =
+        _trailingSilence * 1000000 ~/ _sr >= _silenceToFinal.inMicroseconds;
     if (_len >= _maxSamples || silenceDone) {
       finalizeUtterance();
     } else if (_voicedSamples >= _sr ~/ 4 &&
-        _sinceDecode >= _partialEvery.inMicroseconds * _sr ~/ 1000000 + _decodeBackoff) {
+        _sinceDecode >=
+            _partialEvery.inMicroseconds * _sr ~/ 1000000 + _decodeBackoff) {
       _decode(isFinal: false);
     }
   }
@@ -215,7 +255,8 @@ class _Worker {
     if (isIdle && _len > _prerollSamples) {
       final keep = _prerollSamples;
       _buf.setRange(0, keep, _buf, _len - keep);
-      _startMicros = tsMicros + s.length * 1000000 ~/ _sr - keep * 1000000 ~/ _sr;
+      _startMicros =
+          tsMicros + s.length * 1000000 ~/ _sr - keep * 1000000 ~/ _sr;
       _len = keep;
     }
   }
@@ -232,11 +273,16 @@ class _Worker {
       stream.acceptWaveform(
           samples: Float32List.sublistView(_buf, 0, _len), sampleRate: _sr);
       _rec.decode(stream);
-      final text = _rec.getResult(stream).text.trim();
+      var text = _rec.getResult(stream).text.trim();
       _sinceDecode = 0;
       final took = DateTime.now().difference(t0);
       // If decoding is slower than real time, wait proportionally longer.
-      _decodeBackoff = max(0, (took.inMicroseconds * 2 * _sr ~/ 1000000) - _partialEvery.inSeconds * _sr);
+      _decodeBackoff = max(
+        0,
+        (took.inMicroseconds * 2 * _sr ~/ 1000000) -
+            _partialEvery.inSeconds * _sr,
+      );
+      if (isFinal && text.isEmpty) text = _lastPartial;
       if (text.isEmpty || (!isFinal && text == _lastPartial)) return;
       _lastPartial = text;
       _reply.send([
