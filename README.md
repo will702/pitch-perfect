@@ -38,7 +38,9 @@ flutter run
 
 ## Data flow
 
-![The microphone feeds Whisper and voice analysis in parallel. The session controller updates live coaching while speaking, then scores delivery and saves local history after Stop.](docs/diagrams/pitchperfect.png)
+![The microphone feeds Whisper and voice analysis in parallel. The session controller updates live coaching while speaking, then scores delivery and saves local history after Stop.](docs/diagrams/rehearsal-workflow.jpg)
+
+*AI-assisted illustration created with Nano Banana from the [Mermaid diagram](docs/diagrams/pitchperfect.png).*
 
 [Editable Mermaid source](docs/diagrams/pitchperfect.mmd) · [Architecture and rendering instructions](ARCHITECTURE.md#2-high-level-architecture) · [Nano Banana image prompt](docs/diagrams/NANO_BANANA.md)
 

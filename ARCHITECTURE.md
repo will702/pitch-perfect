@@ -39,7 +39,7 @@ Edit [pitchperfect.mmd](docs/diagrams/pitchperfect.mmd). From the repository roo
 mmdc -i docs/diagrams/pitchperfect.mmd -o docs/diagrams/pitchperfect.png -b '#F7FBFA' -s 2
 ```
 
-Inspect labels and arrow directions, then commit the source and PNG together. The [README](README.md#data-flow) embeds the same image. The [Nano Banana prompt](docs/diagrams/NANO_BANANA.md) is for an optional illustrated version.
+Inspect labels and arrow directions, then commit the source and PNG together. The [README](README.md#data-flow) uses a separate [illustration](docs/diagrams/rehearsal-workflow.jpg). If the workflow changes, update the [Nano Banana prompt](docs/diagrams/NANO_BANANA.md) and check the illustration against the revised Mermaid diagram.
 
 ---
 

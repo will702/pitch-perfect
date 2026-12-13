@@ -1,6 +1,6 @@
 # Nano Banana prompt for the PitchPerfect workflow
 
-Attach [pitchperfect.png](pitchperfect.png) as the layout reference and paste the prompt below. The [Mermaid source](pitchperfect.mmd) defines the actual connections. The README already uses its rendered PNG.
+Attach [pitchperfect.png](pitchperfect.png) as the layout reference and paste the prompt below. The [Mermaid source](pitchperfect.mmd) defines the actual connections. The [README](../../README.md#data-flow) uses the [illustrated version](rehearsal-workflow.jpg).
 
 ## Copy this prompt
 
