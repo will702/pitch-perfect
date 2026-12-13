@@ -45,11 +45,11 @@ class _TranscriptViewState extends State<TranscriptView> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme.bodyLarge;
+    final t = Theme.of(context).textTheme.bodyLarge!.copyWith(fontSize: 18, height: 1.55);
     final grey = Theme.of(context).colorScheme.onSurfaceVariant;
     if (widget.segments.isEmpty && widget.partial.isEmpty) {
       return Center(
-        child: Text('Start speaking…', style: t?.copyWith(color: grey)),
+        child: Text('Start speaking…', style: t.copyWith(color: grey)),
       );
     }
     return Stack(
@@ -72,7 +72,7 @@ class _TranscriptViewState extends State<TranscriptView> {
                       children: [
                         TextSpan(
                           text: '${_ts(s.startSeconds)} ',
-                          style: t?.copyWith(color: grey),
+                          style: t.copyWith(color: grey),
                         ),
                         TextSpan(text: s.text, style: t),
                       ],
@@ -82,7 +82,10 @@ class _TranscriptViewState extends State<TranscriptView> {
               if (widget.partial.isNotEmpty)
                 Text(
                   '… ${widget.partial}',
-                  style: t?.copyWith(color: grey, fontStyle: FontStyle.italic),
+                  style: t.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
             ],
           ),

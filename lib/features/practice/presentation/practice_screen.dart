@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/theme.dart';
 import '../../../shared/widgets/metric_card.dart';
 import '../../session_result/presentation/session_result_screen.dart';
 import '../application/practice_session_controller.dart';
@@ -100,7 +103,9 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
             children: [
               Icon(
                 Icons.mic,
-                color: running ? Colors.red : Theme.of(context).disabledColor,
+                color: running && state.micActive
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).disabledColor,
                 size: 20,
               ),
               const SizedBox(width: 8),
@@ -116,7 +121,8 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                 child: Center(
                   child: Text(
                     fmtDuration(state.metrics.duration),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -124,7 +130,7 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
               ),
           ],
         ),
-        body: SafeArea(child: _body(context, state, ctrl)),
+        body: StudioBody(child: _body(context, state, ctrl)),
       ),
     );
   }
@@ -240,17 +246,28 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                             : s.simulated
                             ? 'Simulated transcript'
                             : 'Listening',
-                        style: t.titleMedium?.copyWith(color: colors.primary),
+                        style: t.titleMedium?.copyWith(
+                          color: s.micActive ? colors.primary : colors.error,
+                        ),
                       ),
                       if (!s.simulated && latency != null)
                         Text('Partial delay · $latency ms', style: t.labelMedium),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
+                  LinearProgressIndicator(
+                    semanticsLabel: 'Microphone level',
+                    // Expand quiet input while keeping the full normalized RMS range.
+                    value: s.micActive ? math.sqrt(m.currentRms.clamp(0.0, 1.0)) : 0,
+                    stopIndicatorRadius: 0,
+                    minHeight: 6,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  const SizedBox(height: 16),
                   SizedBox(
-                    height: (bounds.maxHeight - 260).clamp(176.0, 600.0),
+                    height: (bounds.maxHeight - 286).clamp(176.0, 600.0),
                     child: Card(
-                      color: colors.primaryContainer.withValues(alpha: .38),
+                      color: colors.surfaceContainerLow,
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: TranscriptView(segments: s.transcript, partial: m.partialTranscript),
@@ -262,10 +279,14 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                     Semantics(
                       liveRegion: true,
                       child: Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.only(bottom: 14),
                         child: Text(
                           s.feedback!.message,
-                          style: t.titleMedium?.copyWith(color: colors.primary),
+                          style: t.titleMedium?.copyWith(
+                            color: s.feedback!.severity == FeedbackSeverity.warning
+                                ? colors.tertiary
+                                : colors.primary,
+                          ),
                         ),
                       ),
                     ),
