@@ -55,7 +55,7 @@ class MockSpeechRecognitionEngine implements SpeechRecognitionEngine {
   Stream<SpeechRecognitionResult> recognize(Stream<AudioChunk> audio) {
     final out = StreamController<SpeechRecognitionResult>();
     _out = out;
-    _sub = audio.listen((c) => _onChunk(c, out), onDone: () {
+    _sub = audio.listen((c) => _onChunk(c, out), onError: out.addError, onDone: () {
       _flush(Duration.zero, out);
       out.close();
     });

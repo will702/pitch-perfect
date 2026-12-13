@@ -1,5 +1,7 @@
 # PitchPerfect — Implementation Task List
 
+[COMP6822001 guidelines](comp6822001_final_project_guidelines.md) govern assessment. Use the [report checklist](docs/REPORT.md) to distinguish implementation from evidence. Keep live intermediate text, local inference, privacy and benchmark instrumentation intact. Document material AI assistance and student verification separately. Never substitute simulated runs for experiments or real participants. The milestone list and initial bootstrap prompt below are historical planning material. Verify current status against code and evidence.
+
 ## Milestone 0 — Project Setup
 
 - [ ] Create Flutter project.

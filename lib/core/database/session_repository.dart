@@ -38,6 +38,9 @@ class SessionRepository {
                 'overallScore': m.overallScore,
               }),
               extraJson: Value(jsonEncode({
+                'engine': s.engine,
+                'modelRevision': s.modelRevision,
+                'complete': s.complete,
                 'fillers': s.fillerBreakdown,
                 'missedKeywords': s.missedKeywords,
                 'missedSentences': s.missedScriptSentences,
@@ -168,6 +171,9 @@ class SessionRepository {
     double? d(String k) => (m[k] as num?)?.toDouble();
     return PracticeSession(
       id: r.id,
+      engine: x['engine'] as String? ?? 'unknown',
+      modelRevision: x['modelRevision'] as String?,
+      complete: x['complete'] as bool? ?? true,
       config: SessionConfig(
         title: r.title,
         language: r.language,

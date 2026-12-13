@@ -1,5 +1,7 @@
 # PitchPerfect — Architecture Specification
 
+[COMP6822001 guidelines](comp6822001_final_project_guidelines.md) govern assessment. Use the [report checklist](docs/REPORT.md) to distinguish implementation from evidence. Keep live intermediate text, local inference, privacy and benchmark instrumentation intact. Document material AI assistance and student verification separately. Never substitute simulated runs for experiments or real participants. The app re-decodes bounded utterances on device. On stop, drain recognition and analysis before saving. Mark timed-out sessions incomplete. Keep engine, model revision and completion metadata in Sessions.extraJson.
+
 ## 1. Architecture Goals
 
 The system should be:

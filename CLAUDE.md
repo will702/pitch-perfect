@@ -1,8 +1,10 @@
 # CLAUDE.md
 
+[COMP6822001 guidelines](comp6822001_final_project_guidelines.md) govern assessment. Use the [report checklist](docs/REPORT.md) to distinguish implementation from evidence. Keep live intermediate text, local inference, privacy and benchmark instrumentation intact. Document material AI assistance and student verification separately. Never substitute simulated runs for experiments or real participants.
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-PitchPerfect: local-first Flutter app (Android primary) for real-time speech recognition plus delivery coaching. `SPEC.md`, `ARCHITECTURE.md` and `TASKS.md` are the source of truth. `TASKS.md` ends with the agent coding rules, e.g. no cloud dependencies for core features, never store raw mic audio, keep business logic out of widgets, keep benchmark instrumentation.
+PitchPerfect: local-first Flutter app (Android primary) for real-time speech recognition plus delivery coaching. `SPEC.md`, `ARCHITECTURE.md` and `TASKS.md` guide implementation. `TASKS.md` ends with the agent coding rules, e.g. no cloud dependencies for core features, never store raw mic audio, keep business logic out of widgets, keep benchmark instrumentation.
 
 ## Commands
 

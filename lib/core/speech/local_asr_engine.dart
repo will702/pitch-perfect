@@ -15,17 +15,18 @@ import 'speech_recognition_result.dart';
 /// current utterance buffer about every second; an utterance is finalized
 /// after ~700 ms of trailing silence or when the buffer reaches 20 s.
 class LocalAsrEngine implements SpeechRecognitionEngine {
-  LocalAsrEngine({this.language = 'en', ModelManager? models})
-      : _models = models ?? ModelManager();
+  LocalAsrEngine({this.language = 'en', ModelManager? models}) : _models = models ?? ModelManager();
 
   final String language;
   final ModelManager _models;
   final _progress = StreamController<double>.broadcast();
 
+  bool _disposed = false;
+  final _ready = Completer<void>();
+  final _released = Completer<void>();
   Isolate? _isolate;
   ReceivePort? _rx;
   SendPort? _tx;
-  Completer<void>? _disposed;
   StreamController<SpeechRecognitionResult>? _out;
   StreamSubscription<AudioChunk>? _sub;
 
@@ -35,9 +36,10 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
   @override
   Future<void> initialize() async {
     final paths = await _models.ensure(_progress.add);
+    if (_disposed || _ready.isCompleted) return;
     final rx = ReceivePort();
     _rx = rx;
-    final ready = Completer<void>();
+    final ready = _ready;
     rx.listen((m) {
       if (m is SendPort) {
         _tx = m;
@@ -45,7 +47,7 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
       } else if (m == 'ready') {
         if (!ready.isCompleted) ready.complete();
       } else if (m == 'disposed') {
-        if (!(_disposed?.isCompleted ?? true)) _disposed?.complete();
+        if (!_released.isCompleted) _released.complete();
       } else if (m is String && m.startsWith('error:')) {
         final e = StateError(m.substring(6));
         if (!ready.isCompleted) {
@@ -56,17 +58,23 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
       } else if (m == 'done') {
         _out?.close();
       } else if (m is List) {
-        _out?.add(SpeechRecognitionResult(
-          text: m[0] as String,
-          start: Duration(microseconds: m[1] as int),
-          end: Duration(microseconds: m[2] as int),
-          isFinal: m[3] as bool,
-          inferenceStartedAt: DateTime.fromMicrosecondsSinceEpoch(m[4] as int),
-          resultReceivedAt: DateTime.now(),
-        ));
+        _out?.add(
+          SpeechRecognitionResult(
+            text: m[0] as String,
+            start: Duration(microseconds: m[1] as int),
+            end: Duration(microseconds: m[2] as int),
+            isFinal: m[3] as bool,
+            inferenceStartedAt: DateTime.fromMicrosecondsSinceEpoch(m[4] as int),
+            resultReceivedAt: DateTime.now(),
+          ),
+        );
       }
     });
     _isolate = await Isolate.spawn(_entry, rx.sendPort);
+    if (_disposed) {
+      _isolate?.kill(priority: Isolate.immediate);
+      return;
+    }
     await ready.future.timeout(const Duration(seconds: 60));
   }
 
@@ -80,6 +88,7 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
         c.timestamp.inMicroseconds,
         TransferableTypedData.fromList([c.samples]),
       ]),
+      onError: out.addError,
       onDone: () => _tx?.send(['flush']),
     );
     return out.stream;
@@ -88,23 +97,25 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
   @override
   Future<void> reset() async => _tx?.send(['reset']);
 
+  void cancelInitialization() {
+    _models.cancel();
+    if (!_ready.isCompleted) _ready.complete();
+  }
+
   @override
   Future<void> dispose() async {
+    _disposed = true;
+    cancelInitialization();
     await _sub?.cancel();
     _sub = null;
-
     if (_tx != null) {
-      final disposed = Completer<void>();
-      _disposed = disposed;
       _tx!.send(['dispose']);
       try {
-        await disposed.future.timeout(const Duration(seconds: 2));
+        await _released.future.timeout(const Duration(seconds: 2));
       } on TimeoutException {
-        // Fallback to force-killing the isolate below.
+        // A stalled worker must not prevent shutdown.
       }
-      _disposed = null;
     }
-
     _isolate?.kill(priority: Isolate.immediate);
     _isolate = null;
     _rx?.close();
@@ -113,7 +124,7 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
     final out = _out;
     _out = null;
     if (out != null && !out.isClosed) await out.close();
-    if (!_progress.isClosed) await _progress.close();
+    await _progress.close();
   }
 
   // ---- isolate side ----
@@ -121,37 +132,46 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
   static void _entry(SendPort reply) {
     final port = ReceivePort();
     reply.send(port.sendPort);
-    _Worker? w;
+    UtteranceBuffer? w;
+    sherpa.OfflineRecognizer? recognizer;
     port.listen((m) {
       final l = m as List;
       try {
         switch (l[0]) {
           case 'init':
             sherpa.initBindings();
-            w = _Worker(reply, l[1], l[2], l[3], l[4]);
+            recognizer = _recognizer(l[1], l[2], l[3], l[4]);
+            w = UtteranceBuffer(reply, (samples) {
+              final rec = recognizer!;
+              final stream = rec.createStream();
+              try {
+                stream.acceptWaveform(samples: samples, sampleRate: 16000);
+                rec.decode(stream);
+                return rec.getResult(stream).text.trim();
+              } finally {
+                stream.free();
+              }
+            });
             reply.send('ready');
           case 'audio':
-            w?.add(
-              (l[2] as TransferableTypedData).materialize().asFloat32List(),
-              l[1] as int,
-            );
+            w?.add((l[2] as TransferableTypedData).materialize().asFloat32List(), l[1] as int);
           case 'flush':
             try {
               w?.finalizeUtterance();
             } catch (e) {
               reply.send('error:$e');
             }
-            w?.clear();
             reply.send('done');
           case 'reset':
             w?.clear();
           case 'dispose':
+            w?.clear();
             try {
-              w?.dispose();
-            } catch (_) {}
-            w = null;
-            port.close();
-            reply.send('disposed');
+              recognizer?.free();
+            } finally {
+              port.close();
+              reply.send('disposed');
+            }
         }
       } catch (e) {
         reply.send('error:$e');
@@ -160,22 +180,28 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
   }
 }
 
-class _Worker {
-  _Worker(this._reply, String encoder, String decoder, String tokens, String lang)
-      : _rec = sherpa.OfflineRecognizer(sherpa.OfflineRecognizerConfig(
-          model: sherpa.OfflineModelConfig(
-            whisper: sherpa.OfflineWhisperModelConfig(
-              encoder: encoder,
-              decoder: decoder,
-              language: lang,
-              task: 'transcribe',
-            ),
-            tokens: tokens,
-            numThreads: 2,
-            debug: false,
+sherpa.OfflineRecognizer _recognizer(String encoder, String decoder, String tokens, String lang) =>
+    sherpa.OfflineRecognizer(
+      sherpa.OfflineRecognizerConfig(
+        model: sherpa.OfflineModelConfig(
+          whisper: sherpa.OfflineWhisperModelConfig(
+            encoder: encoder,
+            decoder: decoder,
+            language: lang,
+            task: 'transcribe',
           ),
-        ));
+          tokens: tokens,
+          numThreads: 2,
+          debug: false,
+        ),
+      ),
+    );
 
+/// Accepts 16 kHz mono samples and decodes at most one pending partial.
+class UtteranceBuffer {
+  UtteranceBuffer(this._reply, this._recognize);
+  final String Function(Float32List) _recognize;
+  Timer? _pending;
   static const _sr = 16000;
   static const _maxSamples = 20 * _sr;
   static const _prerollSamples = _sr * 3 ~/ 10;
@@ -184,7 +210,7 @@ class _Worker {
   static const _voiceRms = 0.012;
 
   final SendPort _reply;
-  final sherpa.OfflineRecognizer _rec;
+
   final Float32List _buf = Float32List(_maxSamples);
   int _len = 0;
   int _startMicros = 0;
@@ -195,29 +221,31 @@ class _Worker {
   String _lastPartial = '';
 
   void clear() {
+    _pending?.cancel();
+    _pending = null;
     _len = 0;
     _voicedSamples = 0;
     _trailingSilence = 0;
     _sinceDecode = 0;
     _lastPartial = '';
-  }
-
-  void dispose() {
-    _rec.free();
+    _decodeBackoff = 0;
   }
 
   void add(Float32List s, int tsMicros) {
-    if (s.isEmpty) return;
+    // Capture callbacks need not line up with VAD frames or utterance boundaries.
+    for (var i = 0; i < s.length;) {
+      final end = min<int>(s.length, i + min<int>(_sr ~/ 50, _maxSamples - _len));
+      _frame(Float32List.sublistView(s, i, end), tsMicros + i * 1000000 ~/ _sr);
+      i = end;
+    }
+  }
 
+  void _frame(Float32List s, int tsMicros) {
     var e = 0.0;
     for (final x in s) {
       e += x * x;
     }
     final voiced = sqrt(e / s.length) > _voiceRms;
-
-    if (_len + s.length > _maxSamples) {
-      finalizeUtterance();
-    }
 
     if (_voicedSamples == 0 && !voiced) {
       // Idle: keep only a short pre-roll so the first phoneme isn't clipped.
@@ -233,67 +261,62 @@ class _Worker {
     }
     _sinceDecode += s.length;
 
-    final silenceDone =
-        _trailingSilence * 1000000 ~/ _sr >= _silenceToFinal.inMicroseconds;
+    final silenceDone = _trailingSilence * 1000000 ~/ _sr >= _silenceToFinal.inMicroseconds;
     if (_len >= _maxSamples || silenceDone) {
       finalizeUtterance();
     } else if (_voicedSamples >= _sr ~/ 4 &&
-        _sinceDecode >=
-            _partialEvery.inMicroseconds * _sr ~/ 1000000 + _decodeBackoff) {
-      _decode(isFinal: false);
+        _sinceDecode >= _partialEvery.inMicroseconds * _sr ~/ 1000000 + _decodeBackoff) {
+      // Let queued chunks extend the partial before running expensive inference.
+      _pending ??= Timer(Duration.zero, () {
+        _pending = null;
+        try {
+          _decode(isFinal: false);
+        } catch (e) {
+          _reply.send('error:$e');
+        }
+      });
     }
   }
 
   void _append(Float32List s, int tsMicros, {bool isIdle = false}) {
     if (_len == 0) _startMicros = tsMicros;
-    var src = s;
-    if (_len + src.length > _maxSamples) {
-      src = Float32List.sublistView(src, 0, _maxSamples - _len);
-    }
-    _buf.setRange(_len, _len + src.length, src);
-    _len += src.length;
+    _buf.setRange(_len, _len + s.length, s);
+    _len += s.length;
     if (isIdle && _len > _prerollSamples) {
       final keep = _prerollSamples;
       _buf.setRange(0, keep, _buf, _len - keep);
-      _startMicros =
-          tsMicros + s.length * 1000000 ~/ _sr - keep * 1000000 ~/ _sr;
+      _startMicros = tsMicros + s.length * 1000000 ~/ _sr - keep * 1000000 ~/ _sr;
       _len = keep;
     }
   }
 
   void finalizeUtterance() {
-    if (_voicedSamples >= _sr ~/ 5 && _len > 0) _decode(isFinal: true);
-    clear();
+    try {
+      if (_voicedSamples >= _sr ~/ 5 && _len > 0) _decode(isFinal: true);
+    } finally {
+      clear();
+    }
   }
 
   void _decode({required bool isFinal}) {
     final t0 = DateTime.now();
-    final stream = _rec.createStream();
-    try {
-      stream.acceptWaveform(
-          samples: Float32List.sublistView(_buf, 0, _len), sampleRate: _sr);
-      _rec.decode(stream);
-      var text = _rec.getResult(stream).text.trim();
-      _sinceDecode = 0;
-      final took = DateTime.now().difference(t0);
-      // If decoding is slower than real time, wait proportionally longer.
-      _decodeBackoff = max(
-        0,
-        (took.inMicroseconds * 2 * _sr ~/ 1000000) -
-            _partialEvery.inSeconds * _sr,
-      );
-      if (isFinal && text.isEmpty) text = _lastPartial;
-      if (text.isEmpty || (!isFinal && text == _lastPartial)) return;
-      _lastPartial = text;
-      _reply.send([
-        text,
-        _startMicros,
-        _startMicros + _len * 1000000 ~/ _sr,
-        isFinal,
-        t0.microsecondsSinceEpoch,
-      ]);
-    } finally {
-      stream.free();
-    }
+    var text = _recognize(Float32List.sublistView(_buf, 0, _len));
+    _sinceDecode = 0;
+    final took = DateTime.now().difference(t0);
+    // If decoding is slower than real time, wait proportionally longer.
+    _decodeBackoff = max(
+      0,
+      (took.inMicroseconds * 2 * _sr ~/ 1000000) - _partialEvery.inSeconds * _sr,
+    );
+    if (isFinal && text.isEmpty) text = _lastPartial;
+    if (text.isEmpty || (!isFinal && text == _lastPartial)) return;
+    _lastPartial = text;
+    _reply.send([
+      text,
+      _startMicros,
+      _startMicros + _len * 1000000 ~/ _sr,
+      isFinal,
+      t0.microsecondsSinceEpoch,
+    ]);
   }
 }
