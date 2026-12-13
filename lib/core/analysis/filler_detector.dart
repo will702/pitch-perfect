@@ -2,9 +2,10 @@ import 'text_normalizer.dart';
 
 const defaultFillers = <String>[
   // English
-  'um', 'uh', 'like', 'actually', 'basically', 'you know',
+    'um', 'umm', 'uh', 'uhh', 'erm', 'hmm',
+    'like', 'actually', 'basically', 'you know',
   // Indonesian
-  'eh', 'emm', 'eee', 'anu', 'jadi', 'kayak', 'mungkin',
+    'eh', 'emm', 'eee', 'anu', 'jadi', 'kayak',
 ];
 
 /// Rule-based, approximate (ARCHITECTURE §11). Multi-word phrases are matched

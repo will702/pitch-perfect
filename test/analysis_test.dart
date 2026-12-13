@@ -31,10 +31,15 @@ void main() {
     });
     test('indonesian', () {
       expect(d.count('Eee jadi anu emm kayak mungkin'),
-          {'eee': 1, 'jadi': 1, 'anu': 1, 'emm': 1, 'kayak': 1, 'mungkin': 1});
+          {'eee': 1, 'jadi': 1, 'anu': 1, 'emm': 1, 'kayak': 1});
     });
     test('no false positives on substrings', () {
       expect(d.count('umbrella unlike'), isEmpty);
+    });
+    test('filler detection extended variants and excludes mungkin', () {
+      final d = FillerDetector();
+      final result = d.count('umm uhh erm hmm mungkin nanti saja');
+      expect(result, {'umm': 1, 'uhh': 1, 'erm': 1, 'hmm': 1});
     });
   });
 

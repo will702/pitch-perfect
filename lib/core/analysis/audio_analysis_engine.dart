@@ -38,6 +38,13 @@ class IsolateAudioAnalysisEngine implements AudioAnalysisEngine {
           out.add(AudioFeatureSample(Duration(microseconds: l[0] as int),
               l[1] as double, l[2] as double?, l[3] as bool));
         }
+      } else if (m is List) {
+        if (out.isClosed) return;
+        for (final f in m) {
+          final l = f as List;
+          out.add(AudioFeatureSample(Duration(microseconds: l[0] as int),
+              l[1] as double, l[2] as double?, l[3] as bool));
+        }
       }
     });
 
