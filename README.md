@@ -58,9 +58,11 @@ flutter run
 
 ## Data flow
 
-![Audio flows through on-device recognition and voice analysis into coaching and session history.](docs/diagrams/pitchperfect.png)
+![Microphone audio feeds Whisper speech recognition and voice analysis in parallel. The session controller provides live coaching, then scores delivery and saves results locally after Stop.](docs/diagrams/rehearsal-workflow.jpg)
 
-[Editable Mermaid source](docs/diagrams/pitchperfect.mmd) · [Architecture](ARCHITECTURE.md#2-high-level-architecture) · [Earlier Nano Banana illustration](docs/diagrams/rehearsal-workflow.jpg) and [prompt](docs/diagrams/NANO_BANANA.md)
+Illustrated with Nano Banana using the [Mermaid diagram](docs/diagrams/pitchperfect.png) and [image prompt](docs/diagrams/NANO_BANANA.md).
+
+[Editable Mermaid source](docs/diagrams/pitchperfect.mmd) · [Architecture and rendering instructions](ARCHITECTURE.md#2-high-level-architecture)
 
 **While you speak**, the app converts microphone samples into a shared audio stream. One Dart isolate runs multilingual Whisper Tiny INT8 through sherpa-onnx. It reprocesses the current utterance to update provisional words. A second isolate measures voice energy and pitch. Both feed the session controller, which updates the transcript, pace, fillers, pauses and coaching tip.
 
