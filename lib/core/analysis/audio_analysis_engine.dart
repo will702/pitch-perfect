@@ -27,6 +27,7 @@ class IsolateAudioAnalysisEngine implements AudioAnalysisEngine {
 
     var ended = false;
     rx.listen((m) {
+      if (out.isClosed) return;
       if (m == 'done') {
         out.close();
         return;

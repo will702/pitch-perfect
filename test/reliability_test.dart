@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -59,6 +60,44 @@ void main() {
     b.finalizeUtterance();
     await Future<void>.delayed(Duration.zero);
     expect(lengths, [32000, 48000]);
+  });
+
+  test('empty final falls back to the last partial only for the same utterance', () async {
+    final rx = ReceivePort();
+    addTearDown(rx.close);
+    final events = StreamIterator(rx);
+    addTearDown(events.cancel);
+    var response = 'last words';
+    final buffer = UtteranceBuffer(rx.sendPort, (_) => response);
+    final voice = Float32List(16000)..fillRange(0, 16000, .1);
+    buffer.add(voice, 0);
+    expect(await events.moveNext(), isTrue);
+    expect(events.current[3], isFalse);
+    response = '';
+    buffer.finalizeUtterance();
+    expect(await events.moveNext(), isTrue);
+    expect(events.current.sublist(0, 4), ['last words', 0, 1000000, true]);
+
+    buffer.add(voice, 1000000);
+    buffer.finalizeUtterance();
+    rx.sendPort.send('end');
+    expect(await events.moveNext(), isTrue);
+    expect(events.current, 'end');
+  });
+
+  test('failed final decode clears pending partial and resets the buffer', () async {
+    final rx = ReceivePort();
+    addTearDown(rx.close);
+    var calls = 0;
+    final buffer = UtteranceBuffer(rx.sendPort, (_) {
+      calls++;
+      throw StateError('decode failed');
+    });
+    buffer.add(Float32List(16000)..fillRange(0, 16000, .1), 0);
+    expect(buffer.finalizeUtterance, throwsStateError);
+    await Future<void>.delayed(Duration.zero);
+    buffer.finalizeUtterance();
+    expect(calls, 1);
   });
 
   test('DSP delivers queued frames before done', () async {

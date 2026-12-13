@@ -23,6 +23,7 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
 
   bool _disposed = false;
   final _ready = Completer<void>();
+  final _released = Completer<void>();
   Isolate? _isolate;
   ReceivePort? _rx;
   SendPort? _tx;
@@ -45,6 +46,8 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
         m.send(['init', paths.encoder, paths.decoder, paths.tokens, language]);
       } else if (m == 'ready') {
         if (!ready.isCompleted) ready.complete();
+      } else if (m == 'disposed') {
+        if (!_released.isCompleted) _released.complete();
       } else if (m is String && m.startsWith('error:')) {
         final e = StateError(m.substring(6));
         if (!ready.isCompleted) {
@@ -105,6 +108,14 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
     cancelInitialization();
     await _sub?.cancel();
     _sub = null;
+    if (_tx != null) {
+      _tx!.send(['dispose']);
+      try {
+        await _released.future.timeout(const Duration(seconds: 2));
+      } on TimeoutException {
+        // A stalled worker must not prevent shutdown.
+      }
+    }
     _isolate?.kill(priority: Isolate.immediate);
     _isolate = null;
     _rx?.close();
@@ -145,12 +156,22 @@ class LocalAsrEngine implements SpeechRecognitionEngine {
           case 'audio':
             w?.add((l[2] as TransferableTypedData).materialize().asFloat32List(), l[1] as int);
           case 'flush':
-            w?.finalizeUtterance();
-            recognizer?.free();
-            recognizer = null;
+            try {
+              w?.finalizeUtterance();
+            } catch (e) {
+              reply.send('error:$e');
+            }
             reply.send('done');
           case 'reset':
             w?.clear();
+          case 'dispose':
+            w?.clear();
+            try {
+              recognizer?.free();
+            } finally {
+              port.close();
+              reply.send('disposed');
+            }
         }
       } catch (e) {
         reply.send('error:$e');
@@ -270,13 +291,16 @@ class UtteranceBuffer {
   }
 
   void finalizeUtterance() {
-    if (_voicedSamples >= _sr ~/ 5 && _len > 0) _decode(isFinal: true);
-    clear();
+    try {
+      if (_voicedSamples >= _sr ~/ 5 && _len > 0) _decode(isFinal: true);
+    } finally {
+      clear();
+    }
   }
 
   void _decode({required bool isFinal}) {
     final t0 = DateTime.now();
-    final text = _recognize(Float32List.sublistView(_buf, 0, _len));
+    var text = _recognize(Float32List.sublistView(_buf, 0, _len));
     _sinceDecode = 0;
     final took = DateTime.now().difference(t0);
     // If decoding is slower than real time, wait proportionally longer.
@@ -284,8 +308,8 @@ class UtteranceBuffer {
       0,
       (took.inMicroseconds * 2 * _sr ~/ 1000000) - _partialEvery.inSeconds * _sr,
     );
-    if (text.isEmpty && (!isFinal || _lastPartial.isEmpty)) return;
-    if (!isFinal && text == _lastPartial) return;
+    if (isFinal && text.isEmpty) text = _lastPartial;
+    if (text.isEmpty || (!isFinal && text == _lastPartial)) return;
     _lastPartial = text;
     _reply.send([
       text,
