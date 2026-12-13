@@ -1,8 +1,28 @@
+<img src="assets/brand/icon.png" width="72" alt="PitchPerfect waveform mark">
+
 # PitchPerfect
 
-PitchPerfect helps university students rehearse presentations in **English or Indonesian**. Speak into an Android phone, follow the transcript as it changes, and see when to slow down or pause. After practice, review your delivery and check which points you missed.
+Rehearse a presentation in **English or Indonesian**. Follow the live transcript, catch changes in pace and review missed points after you finish. Speech recognition runs on your phone, even offline after the first model download.
 
-[Run locally](#run-locally) · [System diagram](#data-flow) · [Evaluation protocol](docs/EVALUATION.md) · [Contributor guide](AGENTS.md)
+[Run locally](#run-locally) · [Practice modes](#practice-workflow) · [System diagram](#data-flow) · [Evaluation](docs/EVALUATION.md) · [Contributing](AGENTS.md)
+
+<p>
+  <img src="docs/screens/home-light.png" width="32%" alt="Home with the latest rehearsal">
+  <img src="docs/screens/practice-light.png" width="32%" alt="Live transcript with a pause reminder">
+  <img src="docs/screens/review-light.png" width="32%" alt="Delivery review and pace chart">
+</p>
+
+<details>
+<summary>View dark mode</summary>
+
+<p>
+  <img src="docs/screens/home-dark.png" width="32%" alt="Home in dark mode">
+  <img src="docs/screens/practice-dark.png" width="32%" alt="Live transcript in dark mode">
+  <img src="docs/screens/review-dark.png" width="32%" alt="Delivery review in dark mode">
+</p>
+</details>
+
+*Flutter rendered these screens with a [simulated rehearsal](tool/previews_test.dart). All transcript text, scores and chart values are fictional.*
 
 ## Practice workflow
 
@@ -33,16 +53,14 @@ flutter run
 ```
 
 1. Open **Settings** and leave **On-device Whisper recognition** enabled. Switching it off produces simulated text for UI testing.
-2. Choose **Start practice**, configure a session and grant microphone access. The first local session downloads about 104 MB of model files. Allow the download and checksum verification to finish.
+2. Choose **Start rehearsal**, configure the session, tap **Start practice** and grant microphone access. The first local session downloads about 104 MB of model files. Allow the download and checksum verification to finish.
 3. Once the app shows **Ready offline**, you can practice without a network connection. If setup fails, check microphone permission, storage and connectivity, then retry.
 
 ## Data flow
 
-![The microphone feeds Whisper and voice analysis in parallel. The session controller updates live coaching while speaking, then scores delivery and saves local history after Stop.](docs/diagrams/rehearsal-workflow.jpg)
+![Audio flows through on-device recognition and voice analysis into coaching and session history.](docs/diagrams/pitchperfect.png)
 
-*AI-assisted illustration created with Nano Banana from the [Mermaid diagram](docs/diagrams/pitchperfect.png).*
-
-[Editable Mermaid source](docs/diagrams/pitchperfect.mmd) · [Architecture and rendering instructions](ARCHITECTURE.md#2-high-level-architecture) · [Nano Banana image prompt](docs/diagrams/NANO_BANANA.md)
+[Editable Mermaid source](docs/diagrams/pitchperfect.mmd) · [Architecture](ARCHITECTURE.md#2-high-level-architecture) · [Earlier Nano Banana illustration](docs/diagrams/rehearsal-workflow.jpg) and [prompt](docs/diagrams/NANO_BANANA.md)
 
 **While you speak**, the app converts microphone samples into a shared audio stream. One Dart isolate runs multilingual Whisper Tiny INT8 through sherpa-onnx. It reprocesses the current utterance to update provisional words. A second isolate measures voice energy and pitch. Both feed the session controller, which updates the transcript, pace, fillers, pauses and coaching tip.
 
@@ -66,6 +84,12 @@ For evaluation, export latency JSON from the results of a complete local session
 dart run tool/wer.dart ref.txt hyp.txt
 dart run tool/latency_stats.dart benchmark_*.json
 ```
+
+## Design assets
+
+The [waveform mark](assets/brand/mark.svg) is the source for the launcher and splash screens. Run `sh tool/brand.sh` with ImageMagick 7 after `flutter pub get` to rebuild the assets. Android uses the pinned Icons Launcher CLI. Xcode generates the iOS sizes from one opaque icon.
+
+The app bundles [Manrope](https://github.com/googlefonts/manrope) under the [SIL Open Font License](assets/fonts/OFL.txt). To refresh the previews, run `flutter test tool/previews_test.dart --update-goldens` and inspect both themes. See [Design tools](AGENTS.md#design-tools) for project-local skills and MCP setup.
 
 ## Project references
 
