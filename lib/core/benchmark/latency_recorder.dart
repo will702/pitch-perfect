@@ -9,10 +9,9 @@ class LatencySample {
   final DateTime resultReceivedAt;
   DateTime? renderedAt;
 
-  LatencySample(this.isFinal, this.audioTimestamp, this.inferenceStartedAt,
-      this.resultReceivedAt);
+  LatencySample(this.isFinal, this.audioTimestamp, this.inferenceStartedAt, this.resultReceivedAt);
 
-  /// Spoken -> ASR result delivered to the app.
+  /// Decode start -> ASR result delivered to the app.
   Duration? inferenceLatency(DateTime sessionStart) =>
       inferenceStartedAt == null ? null : resultReceivedAt.difference(inferenceStartedAt!);
 
@@ -21,11 +20,11 @@ class LatencySample {
       renderedAt?.difference(sessionStart.add(audioTimestamp));
 
   Map<String, dynamic> toJson(DateTime sessionStart) => {
-        'isFinal': isFinal,
-        'audio_timestamp_ms': audioTimestamp.inMilliseconds,
-        'inference_ms': inferenceLatency(sessionStart)?.inMilliseconds,
-        'end_to_end_ms': endToEnd(sessionStart)?.inMilliseconds,
-      };
+    'isFinal': isFinal,
+    'audio_timestamp_ms': audioTimestamp.inMilliseconds,
+    'inference_ms': inferenceLatency(sessionStart)?.inMilliseconds,
+    'end_to_end_ms': endToEnd(sessionStart)?.inMilliseconds,
+  };
 }
 
 class LatencyStats {
@@ -52,7 +51,7 @@ class LatencyRecorder {
   final int maxSamples;
   final List<LatencySample> samples = [];
   DateTime? _sessionStart;
-  final List<LatencySample> _pendingRender = [];
+  int? lastPartialMs;
 
   DateTime? get sessionStart => _sessionStart;
 
@@ -62,30 +61,55 @@ class LatencyRecorder {
   }
 
   void onResult(SpeechRecognitionResult r) {
-    final s = LatencySample(r.isFinal, r.end, r.inferenceStartedAt,
-        r.resultReceivedAt ?? DateTime.now());
+    final s = LatencySample(
+      r.isFinal,
+      r.end,
+      r.inferenceStartedAt,
+      r.resultReceivedAt ?? DateTime.now(),
+    );
     samples.add(s);
-    _pendingRender.add(s);
+
     if (samples.length > maxSamples) samples.removeAt(0);
   }
 
   /// Call from a post-frame callback after the UI shows new results.
-  void markRendered() {
-    final now = DateTime.now();
-    for (final s in _pendingRender) {
-      s.renderedAt = now;
-    }
-    _pendingRender.clear();
+  void markRendered(LatencySample s) {
+    if (s.renderedAt != null || _sessionStart == null) return;
+    s.renderedAt = DateTime.now();
+    if (!s.isFinal) lastPartialMs = s.endToEnd(_sessionStart!)?.inMilliseconds;
   }
 
-  String toJson() {
+  String toJson({String? modelRevision, String? language, String? engine, bool? complete}) {
     final start = _sessionStart ?? DateTime.now();
     final e2e = [for (final s in samples) ?s.endToEnd(start)?.inMilliseconds];
     final inf = [for (final s in samples) ?s.inferenceLatency(start)?.inMilliseconds];
     LatencyStats st(List<int> l) => latencyStats(l);
-    Map<String, dynamic> m(LatencyStats x) =>
-        {'n': x.count, 'mean_ms': x.mean, 'median_ms': x.median, 'p95_ms': x.p95};
+    Map<String, dynamic> m(LatencyStats x) => {
+      'n': x.count,
+      'mean_ms': x.mean,
+      'median_ms': x.median,
+      'p95_ms': x.p95,
+    };
     return const JsonEncoder.withIndent('  ').convert({
+      'model_revision': modelRevision,
+      'language': language,
+      'engine': engine,
+      'complete': complete,
+      for (final finalText in [false, true])
+        (finalText ? 'final' : 'partial'): {
+          'end_to_end': m(
+            st([
+              for (final s in samples)
+                if (s.isFinal == finalText) ?s.endToEnd(start)?.inMilliseconds,
+            ]),
+          ),
+          'inference': m(
+            st([
+              for (final s in samples)
+                if (s.isFinal == finalText) ?s.inferenceLatency(start)?.inMilliseconds,
+            ]),
+          ),
+        },
       'end_to_end': m(st(e2e)),
       'inference': m(st(inf)),
       'samples': [for (final s in samples) s.toJson(start)],

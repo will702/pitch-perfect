@@ -20,12 +20,20 @@ class TranscriptView extends StatefulWidget {
 
 class _TranscriptViewState extends State<TranscriptView> {
   final _scroll = ScrollController();
+  bool _following = true;
+  void _latest() {
+    if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+  }
 
   @override
   void didUpdateWidget(TranscriptView old) {
     super.didUpdateWidget(old);
+    if (!_following ||
+        (old.partial == widget.partial && old.segments.length == widget.segments.length)) {
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      if (mounted && _following) _latest();
     });
   }
 
@@ -40,19 +48,58 @@ class _TranscriptViewState extends State<TranscriptView> {
     final t = Theme.of(context).textTheme.bodyLarge;
     final grey = Theme.of(context).colorScheme.onSurfaceVariant;
     if (widget.segments.isEmpty && widget.partial.isEmpty) {
-      return Center(child: Text('Start speaking…', style: t?.copyWith(color: grey)));
+      return Center(
+        child: Text('Start speaking…', style: t?.copyWith(color: grey)),
+      );
     }
-    return ListView(controller: _scroll, children: [
-      for (final s in widget.segments)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Text.rich(TextSpan(children: [
-            TextSpan(text: '${_ts(s.startSeconds)} ', style: t?.copyWith(color: grey)),
-            TextSpan(text: s.text, style: t),
-          ])),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        NotificationListener<ScrollUpdateNotification>(
+          onNotification: (n) {
+            final follow = n.metrics.extentAfter < 24;
+            if (_following != follow) setState(() => _following = follow);
+            return false;
+          },
+          child: ListView(
+            controller: _scroll,
+            children: [
+              for (final s in widget.segments)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${_ts(s.startSeconds)} ',
+                          style: t?.copyWith(color: grey),
+                        ),
+                        TextSpan(text: s.text, style: t),
+                      ],
+                    ),
+                  ),
+                ),
+              if (widget.partial.isNotEmpty)
+                Text(
+                  '… ${widget.partial}',
+                  style: t?.copyWith(color: grey, fontStyle: FontStyle.italic),
+                ),
+            ],
+          ),
         ),
-      if (widget.partial.isNotEmpty)
-        Text('… ${widget.partial}', style: t?.copyWith(color: grey, fontStyle: FontStyle.italic)),
-    ]);
+        if (!_following)
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: FilledButton.tonalIcon(
+              icon: const Icon(Icons.arrow_downward),
+              onPressed: () {
+                setState(() => _following = true);
+                _latest();
+              },
+              label: const Text('Return to live'),
+            ),
+          ),
+      ],
+    );
   }
 }

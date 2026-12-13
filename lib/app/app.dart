@@ -8,9 +8,10 @@ class PitchPerfectApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'PitchPerfect',
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
-        home: const HomeScreen(),
-      );
+    debugShowCheckedModeBanner: false,
+    title: 'PitchPerfect',
+    theme: buildTheme(Brightness.light),
+    darkTheme: buildTheme(Brightness.dark),
+    home: const HomeScreen(),
+  );
 }

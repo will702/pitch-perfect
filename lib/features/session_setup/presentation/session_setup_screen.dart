@@ -26,7 +26,12 @@ class _SessionSetupScreenState extends State<SessionSetupScreen> {
     super.dispose();
   }
 
+  bool _missing = false;
   void _start() {
+    if (_mode == PracticeMode.script && _script.text.trim().isEmpty) {
+      setState(() => _missing = true);
+      return;
+    }
     final kws = _keywords.text
         .split(RegExp(r'[,\n]'))
         .map((e) => e.trim())
@@ -41,71 +46,101 @@ class _SessionSetupScreenState extends State<SessionSetupScreen> {
       script: script.isEmpty ? null : script,
       keywords: kws,
     );
-    Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => PracticeScreen(config: config)));
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => PracticeScreen(config: config)));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('New Practice')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        TextField(
-          controller: _title,
-          decoration: const InputDecoration(labelText: 'Session title', border: OutlineInputBorder()),
-        ),
-        const SizedBox(height: 16),
-        DropdownButtonFormField<String>(
-          initialValue: _lang,
-          decoration: const InputDecoration(labelText: 'Language', border: OutlineInputBorder()),
-          items: const [
-            DropdownMenuItem(value: 'en', child: Text('English')),
-            DropdownMenuItem(value: 'id', child: Text('Indonesian')),
-          ],
-          onChanged: (v) => setState(() => _lang = v ?? 'en'),
-        ),
-        const SizedBox(height: 16),
-        SegmentedButton<PracticeMode>(
-          segments: const [
-            ButtonSegment(value: PracticeMode.free, label: Text('Free')),
-            ButtonSegment(value: PracticeMode.script, label: Text('Script')),
-            ButtonSegment(value: PracticeMode.pitch, label: Text('Pitch')),
-          ],
-          selected: {_mode},
-          onSelectionChanged: (s) => setState(() => _mode = s.first),
-        ),
-        if (_mode == PracticeMode.pitch) ...[
+      appBar: AppBar(title: const Text('New practice')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextField(
+            controller: _title,
+            decoration: const InputDecoration(labelText: 'Session title'),
+          ),
           const SizedBox(height: 16),
-          Text('Target duration: ${_minutes.round()} min'),
-          Slider(
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: _lang,
+            decoration: const InputDecoration(labelText: 'Language'),
+            items: const [
+              DropdownMenuItem(value: 'en', child: Text('English')),
+              DropdownMenuItem(value: 'id', child: Text('Indonesian')),
+            ],
+            onChanged: (v) => setState(() => _lang = v ?? 'en'),
+          ),
+          const SizedBox(height: 16),
+          Text('Practice mode', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final mode in PracticeMode.values)
+                ChoiceChip(
+                  label: Text(switch (mode) {
+                    PracticeMode.free => 'Free',
+                    PracticeMode.script => 'Script',
+                    PracticeMode.pitch => 'Pitch',
+                  }),
+                  selected: _mode == mode,
+                  onSelected: (_) => setState(() {
+                    _mode = mode;
+                    _missing = false;
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(switch (_mode) {
+            PracticeMode.free => 'Speak freely and review your delivery.',
+            PracticeMode.script => 'Compare your words with a prepared script.',
+            PracticeMode.pitch => 'Rehearse against a target time.',
+          }),
+          if (_mode == PracticeMode.pitch) ...[
+            const SizedBox(height: 16),
+            Text('Target duration: ${_minutes.round()} min'),
+            Slider(
               value: _minutes,
               min: 1,
               max: 5,
               divisions: 4,
-              onChanged: (v) => setState(() => _minutes = v)),
-        ],
-        if (_mode == PracticeMode.script) ...[
+              onChanged: (v) => setState(() => _minutes = v),
+            ),
+          ],
+          if (_mode == PracticeMode.script) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: _script,
+              minLines: 5,
+              maxLines: 10,
+              onChanged: (v) {
+                if (_missing && v.trim().isNotEmpty) setState(() => _missing = false);
+              },
+              decoration: InputDecoration(
+                errorText: _missing ? 'Enter your script to continue' : null,
+                labelText: 'Script',
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           TextField(
-            controller: _script,
-            minLines: 5,
-            maxLines: 10,
+            controller: _keywords,
+            maxLines: 3,
+            minLines: 1,
             decoration: const InputDecoration(
-                labelText: 'Script', alignLabelWithHint: true, border: OutlineInputBorder()),
+              labelText: 'Key points',
+              helperText: 'Optional. Separate points with commas or new lines.',
+            ),
           ),
+          const SizedBox(height: 24),
+          FilledButton(onPressed: _start, child: const Text('Start practice')),
         ],
-        const SizedBox(height: 16),
-        TextField(
-          controller: _keywords,
-          decoration: const InputDecoration(
-            labelText: 'Key points (comma or line separated)',
-            helperText: 'Optional checklist, e.g. Problem, Solution, Traction',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 24),
-        FilledButton(onPressed: _start, child: const Text('Start Practice')),
-      ]),
+      ),
     );
   }
 }
