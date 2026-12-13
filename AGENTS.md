@@ -1,46 +1,41 @@
-# AGENTS.md
+# PitchPerfect contributor guide
 
-[COMP6822001 guidelines](comp6822001_final_project_guidelines.md) govern assessment. Use the [report checklist](docs/REPORT.md) to distinguish implementation from evidence. Keep live intermediate text, local inference, privacy and benchmark instrumentation intact. Document material AI assistance and student verification separately. Never substitute simulated runs for experiments or real participants.
+This is the shared instruction file for Codex, Claude Code and human contributors. [CLAUDE.md](CLAUDE.md) imports it. Update the shared rules here.
 
-This file provides guidance to Codex (claude.ai/code) when working with code in this repository.
+## Start here
 
-PitchPerfect: local-first Flutter app (Android primary) for real-time speech recognition plus delivery coaching. `SPEC.md`, `ARCHITECTURE.md` and `TASKS.md` guide implementation. `TASKS.md` ends with the agent coding rules, e.g. no cloud dependencies for core features, never store raw mic audio, keep business logic out of widgets, keep benchmark instrumentation.
+- GitHub’s default branch is `main`. Check `git status -sb` and the intended base before editing. Preserve unrelated local changes.
+- Read the [README](README.md) for setup and workflows, [SPEC.md](SPEC.md) for product intent and [ARCHITECTURE.md](ARCHITECTURE.md) for design. Inspect the relevant implementation and tests to confirm current behavior. [TASKS.md](TASKS.md) includes historical milestones and a bootstrap prompt.
+- [COMP6822001](comp6822001_final_project_guidelines.md) governs assessment. The [evaluation protocol](docs/EVALUATION.md) defines experiments. Track evidence and material AI assistance in the [report worksheet](docs/REPORT.md). Leave student verification pending until the student verifies the work.
 
-## Commands
+## Session contract
 
-```bash
+[View the system diagram](docs/diagrams/pitchperfect.png) or [edit the Mermaid source](docs/diagrams/pitchperfect.mmd).
+
+| Responsibility | Implementation and invariants |
+| --- | --- |
+| Session lifecycle | `PracticeSessionController` in `lib/features/practice/application/` owns the sealed practice states, initialization, cancellation, streams, timers, stop and cleanup. Keep business logic out of widgets. |
+| Audio | `RecordAudioCaptureService` converts 16 kHz mono PCM16 to Float32 chunks. One broadcast stream feeds recognition and analysis independently. Use chunk end time for elapsed time, metrics and feedback. Wall time supports session dates, stall detection and latency measurement. |
+| Recognition | `ModelManager` verifies the pinned encoder, decoder and tokens by size and SHA-256. `LocalAsrEngine` runs multilingual Whisper Tiny INT8 in a sherpa-onnx isolate. No external speech API. Keep the cache usable offline. |
+| Utterances | `UtteranceBuffer` keeps up to 300 ms of pre-roll, coalesces partial decodes around a one-second cadence and backs off for slow inference. Finalize after 700 ms of silence, at 20 seconds or on flush. Preserve boundary samples. An empty final can reuse only the current utterance’s last partial. |
+| Voice analysis | `IsolateAudioAnalysisEngine` runs `FrameAnalyzer` with a 1,024-sample window and 512-sample hop. It emits RMS, YIN pitch and a voiced flag. Keep analysis, metrics and feedback independent of Flutter widgets. |
+| Coaching | `MetricsAggregator` combines both streams. The controller ticks every 250 ms and records snapshots about once a second. `FeedbackEngine` prioritizes by rule order, displays one tip and applies 10-second global and 30-second per-type cooldowns. Microphone failure can override a tip. |
+| Stop | Stop capture, drain both workers and mark a timeout after 10 seconds as incomplete. Ignore late state changes while stopping. Always run cleanup, including on errors. Calculate coverage and the heuristic in `lib/core/analysis/scoring.dart` before saving. Redistribute the coverage weight when absent. |
+| Storage | `SessionRepository` uses Drift for session configuration, final transcript segments, metric snapshots, pause and feedback events. `Sessions.extraJson` holds engine, model revision and completion metadata. Use the Drift settings table. Never persist microphone audio or raw analysis frames. |
+| Benchmarks | `LatencyRecorder` anchors timing to the first audio chunk. Preserve the post-frame hook and report partial and final results separately. Missing render times remain unknown. Exclude simulation and incomplete sessions from benchmark evidence. |
+
+## Change and verify
+
+Use Riverpod 3 providers in `lib/app/providers.dart` to swap capture, recognition and analysis in tests. See [session flow tests](test/session_flow_test.dart) and [buffer and benchmark tests](test/reliability_test.dart). Keep changes scoped and add a regression test for fixes.
+
+```sh
 flutter pub get
-dart run build_runner build          # regenerate lib/core/database/database.g.dart after editing database.dart
 flutter analyze
-flutter test                         # all
-flutter test test/analysis_test.dart --plain-name "YIN"   # single file / single test
-dart run tool/wer.dart ref.txt hyp.txt                    # WER/CER, line-aligned files
-dart run tool/latency_stats.dart benchmark_*.json         # mean/median/P95 from exported benchmarks
-flutter build apk --debug            # first build ~18 min (Gradle + native libs)
+flutter test
+flutter build apk --debug
 ```
 
-`database.g.dart` is committed; regenerate and commit it whenever tables change.
-
-## Architecture
-
-Pipeline (one session): `AudioCaptureService` (PCM16 16 kHz mono → Float32 `AudioChunk`) → broadcast stream → two independent consumers:
-- `SpeechRecognitionEngine.recognize()` → partial/final `SpeechRecognitionResult`
-- `AudioAnalysisEngine.analyze()` → `AudioFeatureSample` (RMS, YIN F0, voiced flag)
-
-Both feed `MetricsAggregator` (`core/metrics`) → `LiveSessionMetrics` → `FeedbackEngine` (`core/feedback`). `PracticeSessionController` (`features/practice/application`) is the only orchestrator: it owns lifecycle, a 250 ms tick, 1 Hz snapshots, and the sealed `PracticeState`. On stop it finalizes metrics, computes script/keyword coverage and score, and saves through `SessionRepository`.
-
-Things that span several files:
-- **Audio clock.** All timestamps and "now" values are audio time (end of the latest chunk), not wall time. Wall time is used only for the mic-stall check and `LatencyRecorder` (anchored from the first chunk).
-- **Engines are swappable via Riverpod factory providers** in `app/providers.dart` (`audioCaptureFactoryProvider`, `asrEngineFactoryProvider`, `analysisEngineFactoryProvider`). Tests override these with fakes (see `test/session_flow_test.dart`). The Settings toggle picks `LocalAsrEngine` vs `MockSpeechRecognitionEngine`.
-- **`LocalAsrEngine`** (sherpa-onnx, Whisper-tiny int8, downloaded once by `ModelManager`) runs in its own isolate. Whisper is offline-only, so partials come from re-decoding the current utterance buffer about every second. An utterance is finalized after 700 ms of trailing silence or at 20 s. Decode backoff keeps it from falling behind real time.
-- **DSP isolate.** `IsolateAudioAnalysisEngine` wraps the pure-Dart `FrameAnalyzer` (1024-sample window, 512 hop). Unit tests call `FrameAnalyzer` directly; don't put widget or Flutter imports in `core/analysis`, `core/metrics` or `core/feedback`.
-- **Persistence stores aggregates only.** Transcript segments, 1 Hz metric snapshots, pause events, feedback events. Raw 20 ms frames and raw audio are never persisted. Settings are a key/value Drift table, not shared_preferences.
-- **Scoring** (`core/analysis/scoring.dart`) is a transparent heuristic with SPEC §9 weights. If there is no script or keywords, the coverage weight is redistributed. Keep it described as a coaching indicator.
-- **Feedback rules** hold sustained-condition timers in `FeedbackContext`. Engine rule order is the priority. There is one active tip, a 10 s global cooldown, and a 30 s per-type cooldown.
-
-## Gotchas
-
-- Drift: a table column named `text` clashes with the `text()` builder (it is `body` in `TranscriptSegments`), and the row class is renamed via `@DataClassName('TranscriptRow')` to avoid colliding with the domain `TranscriptSegment`.
-- Riverpod is v3 (`Notifier` / `NotifierProvider`).
-- The stop flow must always run `_cleanup()` (capture, ASR and DSP isolates, timers). `_emit` is guarded so late ASR results can't overwrite `PracticeStopping`.
-- Local-ASR and mic behavior can only be verified on a real device; the unit and integration tests use the mock engine and a fake capture.
+- For a focused pitch check, run `flutter test test/analysis_test.dart --plain-name "YIN"`.
+- For Drift schema changes, handle migration and run `dart run build_runner build`. Commit the regenerated `lib/core/database/database.g.dart`. Preserve the transcript column `body` and row name `TranscriptRow` to avoid naming collisions.
+- When the workflow changes, update the README, [Mermaid diagram and PNG](ARCHITECTURE.md#2-high-level-architecture) together. Keep generated artwork clearly separate from screenshots and measured evidence.
+- Check live microphone behavior and local inference on physical Android. Record what was actually tested and what remains unverified. Never invent WER, latency, participants or feedback.

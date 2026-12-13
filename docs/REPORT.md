@@ -42,6 +42,7 @@ Assess each objective using evidence. Summarize findings, remaining limitations 
 |---|---|---|---|---|---|
 | 1 | OpenAI Codex | Planning and documentation | Read COMP6822001 and align repository guidance | Requirements, protocol and report prompts | Pending student review against handout |
 | 2 | OpenAI Codex | Implementation and testing | Polish UI, local ASR and backend | Flutter changes, evaluation tools and tests | Pending student review and device measurements |
+| 3 | OpenAI Codex | Project documentation | Explain the workflow and align contributor guides | Mermaid source, rendered diagram and optional Nano Banana prompt | Pending student comparison with the implementation |
 
 Add prior material uses, verification evidence, errors identified and decisions to accept, revise or reject suggestions. Automated checks alone do not establish student understanding. Complete this log before endorsing the following required wording.
 

@@ -27,38 +27,19 @@ The core architecture separates:
 
 ## 2. High-Level Architecture
 
-```text
-                       ┌────────────────────┐
-                       │    Flutter UI      │
-                       └─────────┬──────────┘
-                                 │
-                       PracticeSessionController
-                                 │
-             ┌───────────────────┼────────────────────┐
-             │                   │                    │
-             ▼                   ▼                    ▼
-     AudioCaptureService   MetricsAggregator    SessionRepository
-             │
-             ▼
-        PCM Audio Bus
-        /           \
-       /             \
-      ▼               ▼
-ASR Engine        DSP Engine
-      │               │
-      ▼               ▼
-Transcript       Acoustic Samples
-      \               /
-       \             /
-        ▼           ▼
-       Metrics Aggregator
-               │
-               ▼
-          FeedbackEngine
-               │
-               ▼
-          UI State Stream
+![On-device audio pipeline from microphone through Whisper and voice analysis to live coaching and saved results](docs/diagrams/pitchperfect.png)
+
+The [session controller](lib/features/practice/application/practice_session_controller.dart) owns both workers. It broadcasts audio after model initialization, updates the live view as results arrive, and waits for both streams on Stop. The [shared contributor guide](AGENTS.md#session-contract) lists timing, shutdown and storage invariants.
+
+### Regenerate the diagram
+
+Edit [pitchperfect.mmd](docs/diagrams/pitchperfect.mmd). From the repository root, use Mermaid CLI with an available Chromium browser.
+
+```sh
+mmdc -i docs/diagrams/pitchperfect.mmd -o docs/diagrams/pitchperfect.png -b '#F7FBFA' -s 2
 ```
+
+Inspect labels and arrow directions, then commit the source and PNG together. The [README](README.md#data-flow) embeds the same image. The [Nano Banana prompt](docs/diagrams/NANO_BANANA.md) is for an optional illustrated version.
 
 ---
 
@@ -107,9 +88,9 @@ Contains:
 Contains:
 
 - Microphone implementation.
-- whisper.cpp / ONNX bindings.
+- sherpa-onnx bindings for Whisper Tiny INT8.
 - SQLite/Drift.
-- Native DSP.
+- Pure Dart voice analysis in a separate isolate.
 
 ---
 
@@ -206,100 +187,15 @@ Float32 [-1, 1]
 
 ## 6. ASR Contract
 
-```dart
-abstract interface class SpeechRecognitionEngine {
-  Future<void> initialize();
+[SpeechRecognitionEngine](lib/core/speech/speech_recognition_engine.dart) exposes initialization progress, initialization, recognition, reset and disposal. Its `recognize` method takes the broadcast stream of audio chunks and emits [SpeechRecognitionResult](lib/core/speech/speech_recognition_result.dart) events with audio offsets and optional timing information. The UI replaces the current partial in place. Only final segments enter the saved transcript.
 
-  Stream<SpeechRecognitionResult> recognize(
-    Stream<AudioChunk> audio,
-  );
+## 7. Local model integration
 
-  Future<void> reset();
+[ModelManager](lib/core/speech/model_manager.dart) checks the pinned multilingual Whisper Tiny INT8 encoder, decoder and token files by length and SHA-256. It downloads missing or invalid assets into temporary files and verifies them before replacement. A valid cache works offline.
 
-  Future<void> dispose();
-}
-```
+[LocalAsrEngine](lib/core/speech/local_asr_engine.dart) runs sherpa-onnx in a Dart isolate. The offline recognizer re-decodes the growing utterance to produce provisional text during speech. Pending partials can be combined when audio arrives faster than decoding. A final decode can reuse the latest nonempty partial from that utterance if the final text is empty.
 
-Result:
-
-```dart
-class SpeechRecognitionResult {
-  final String text;
-  final Duration start;
-  final Duration end;
-
-  final bool isFinal;
-  final double? confidence;
-
-  const SpeechRecognitionResult({
-    required this.text,
-    required this.start,
-    required this.end,
-    required this.isFinal,
-    this.confidence,
-  });
-}
-```
-
-UI must support replacing partial results with finalized ones.
-
----
-
-## 7. Model Integration Options
-
-### Option A — whisper.cpp
-
-Recommended when local inference is a priority.
-
-Architecture:
-
-```text
-Flutter
-   ↓ Dart FFI / Platform Channel
-Native Wrapper
-   ↓
-whisper.cpp
-   ↓
-Local Model
-```
-
-Advantages:
-
-- Fully local.
-- Well-known implementation.
-- Quantized models available.
-
-Risks:
-
-- Native integration complexity.
-- CPU load.
-- Model file size.
-
-### Option B — ONNX Runtime
-
-Architecture:
-
-```text
-Flutter
-   ↓
-ONNX Runtime binding/native plugin
-   ↓
-Speech model
-```
-
-Advantages:
-
-- Model portability.
-
-Risks:
-
-- Pre/post-processing must be implemented carefully.
-
-### Option C — Native Platform Speech API
-
-Useful only as an early prototype.
-
-Do NOT rely on this for the final academic implementation if the objective is demonstrating your own local ASR pipeline.
+The simulation setting selects canned text for interface tests. It never calls an external recognition service.
 
 ---
 
@@ -531,14 +427,7 @@ Priority example:
 
 ## 15. State Management
 
-Recommended Riverpod state:
-
-```text
-practiceSessionControllerProvider
-microphonePermissionProvider
-sessionHistoryProvider
-settingsProvider
-```
+[Riverpod providers](lib/app/providers.dart) supply settings, model readiness, session history and the three engine factories. The [practice controller](lib/features/practice/application/practice_session_controller.dart) requests microphone permission through the capture service.
 
 Practice state:
 
@@ -592,18 +481,7 @@ Important:
 
 ## 17. Persistence
 
-Suggested SQLite tables:
-
-```text
-sessions
-transcript_segments
-feedback_events
-metric_snapshots
-```
-
-Do not store every 20-ms DSP frame.
-
-Aggregate before persistence.
+The [Drift schema](lib/core/database/database.dart) and [session repository](lib/core/database/session_repository.dart) define local history and settings. Save the session configuration, final segments, feedback, pause events and roughly one metric snapshot per second in a transaction. Keep engine, model revision and completion metadata in `Sessions.extraJson`. Never persist audio or individual analysis frames.
 
 ---
 
