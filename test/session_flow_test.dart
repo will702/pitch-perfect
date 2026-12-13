@@ -135,7 +135,9 @@ void main() {
     // persisted: reload as if after app restart
     final loaded = await SessionRepository(db).get(session.id);
     expect(loaded, isNotNull);
-    expect(loaded!.transcript.length, session.transcript.length);
+    expect(loaded!.engine, "mock");
+    expect(loaded.complete,isTrue);
+    expect(loaded.transcript.length, session.transcript.length);
     expect(loaded.transcript.first.text, session.transcript.first.text);
     expect(loaded.metrics.averageWpm, session.metrics.averageWpm);
     expect(loaded.config.keywords, ['product', 'zebra']);
@@ -146,6 +148,18 @@ void main() {
     await SessionRepository(db).delete(session.id);
     expect(await SessionRepository(db).get(session.id), isNull);
     expect(await db.select(db.transcriptSegments).get(), isEmpty);
+  });
+
+  test('cancel startup prevents a late transition to recording and allows retry',()async{
+    final ctrl=container.read(practiceSessionControllerProvider.notifier);
+    final starting=ctrl.start(const SessionConfig());
+    await ctrl.cancelStart();
+    await starting;
+    expect(container.read(practiceSessionControllerProvider),isA<PracticeIdle>());
+    await ctrl.start(const SessionConfig());
+    expect(container.read(practiceSessionControllerProvider),isA<PracticeRunning>());
+    await ctrl.stop();
+    expect(capture.disposed,isTrue);
   });
 
   test('permission denied -> error state, nothing left running', () async {
