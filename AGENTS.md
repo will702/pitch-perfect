@@ -39,3 +39,17 @@ flutter build apk --debug
 - For Drift schema changes, handle migration and run `dart run build_runner build`. Commit the regenerated `lib/core/database/database.g.dart`. Preserve the transcript column `body` and row name `TranscriptRow` to avoid naming collisions.
 - When the workflow changes, update the README, [Mermaid diagram and PNG](ARCHITECTURE.md#2-high-level-architecture) together. Keep generated artwork clearly separate from screenshots and measured evidence.
 - Check live microphone behavior and local inference on physical Android. Record what was actually tested and what remains unverified. Never invent WER, latency, participants or feedback.
+
+## Design tools
+
+Run `flutter pub get` from the checkout with Flutter and Dart on PATH. Open the
+trusted project in Codex or Claude Code and enable the project Dart MCP server
+when prompted. Both configurations use `dart mcp-server` from the SDK.
+No global CLI or agent installation is needed.
+
+The shared skills live in `.agents/skills` with relative links in `.claude/skills`.
+Check out with symlink support. The four Flutter skills are vendored unchanged
+from [flutter/agent-plugins](https://github.com/flutter/agent-plugins/tree/ff6d472ee66dbed566c4500edee460c94fde0a02/skills)
+under the [Flutter license](.agents/FLUTTER-LICENSE). To update, review and copy
+the same four directories from a single revision and update the link and license.
+Follow [PitchPerfect design](.agents/skills/pitchperfect-design/SKILL.md) for UI work.
