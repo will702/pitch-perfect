@@ -37,7 +37,7 @@ Sebaliknya, transkrip **AMI Meeting Corpus** memuat `UM`, `UH`, dan `MM-HMM` apa
 
 **Tidak ada data yang perlu diunduh manual.**
 
-*(Opsional)* Taruh beberapa rekaman noise latar (kafe, kipas, kelas; masing-masing 10–60 detik) di `MyDrive/pitchperfect_asr/noise/train/` (augmentasi training) dan `noise/test/` (kondisi eksperimen "noise"). File di kedua folder harus berbeda. Tanpa file, training berjalan tanpa noise dan eksperimen memakai white noise.
+**Noise:** tim memutuskan memakai *white noise* untuk kondisi eksperimen, jadi tidak ada rekaman yang perlu disiapkan. Training berjalan tanpa augmentasi noise. Notebook tetap mendukung rekaman asli lewat folder `noise/train/` dan `noise/test/` di `MyDrive/pitchperfect_asr/`, tetapi folder itu dibiarkan kosong.
 
 ### Apa yang dilakukan notebook terhadap data
 - **AMI train ±10 jam** (`ihm`), 60% di antaranya segmen yang mengandung `UM`/`UH`, supaya model cukup sering melihat filler.
@@ -78,7 +78,7 @@ Setiap sel kode didahului penjelasan markdown: apa yang dilakukan sel itu, kenap
 |---|---|---|
 | `headset_mic` | AMI test `ihm` | **Baseline** (audio bersih) |
 | `distant_mic` | AMI test `sdm` | Nyata: mikrofon berbeda/jauh |
-| `noise_20db`, `noise_10db`, `noise_5db` | subset `headset_mic` + noise ringan, sedang, berat | Sintetis |
+| `noise_20db`, `noise_10db`, `noise_5db` | subset `headset_mic` + white noise ringan, sedang, berat | Sintetis |
 | `fast_1.25x`, `slow_0.8x` | subset `headset_mic` dengan tempo diubah | Sintetis |
 
 Metrik: WER, CER, jumlah S/D/I, filler recall/precision (`um`, `uh`), serta RTF model ONNX int8 di CPU.
@@ -126,6 +126,6 @@ Kedua model NeMo punya token `um`/`uh`, tetapi belum ditemukan pengukuran publik
 
 - **Mode bahasa Indonesia di app** tetap memakai model yang sama. Karena model hanya di-fine-tune dengan bahasa Inggris, kualitas bahasa Indonesia bisa turun (*catastrophic forgetting*). Notebook ini tidak mengukurnya.
 - **AMI berisi rapat, bukan presentasi.** Gaya bicaranya mirip (spontan, ada filler), tapi tidak sama.
-- **Kondisi noise dan tempo bersifat sintetis.** Hanya `distant_mic` yang merupakan kondisi rekaman nyata.
+- **Kondisi noise dan tempo bersifat sintetis.** Hanya `distant_mic` yang merupakan kondisi rekaman nyata. White noise tidak mewakili kebisingan nyata seperti percakapan di kelas atau kafe, dan model tidak dilatih dengan augmentasi noise.
 - **Dataset di HuggingFace bisa berubah.** Notebook bergantung pada nama kolom `text`, `audio`, `meeting_id`, dan `audio_id` di `edinburghcstr/ami`.
 - **Script export sherpa-onnx bisa berubah.** Kalau gagal, pakai tag rilis yang sama dengan versi `sherpa_onnx` di `pubspec.lock` (`git clone --branch v1.13.8 ...`).

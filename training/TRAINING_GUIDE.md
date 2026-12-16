@@ -48,10 +48,13 @@ Panduan ini untuk **orang yang menjalankan training** dan **AI yang membantunya 
 - [ ] Akun Google dengan ruang Drive kosong sekitar **10 GB** (perkiraan: audio ±1,5 GB, checkpoint ±0,5 GB per buah). Checkpoint lama yang dihapus bisa menumpuk di Trash Drive, jadi kosongkan kalau Drive penuh.
 - [ ] Buka notebook di Colab: [tautan langsung](https://colab.research.google.com/github/will702/pitch-perfect/blob/feat/asr-finetuning/training/finetune_whisper_tiny.ipynb), lalu *File → Save a copy in Drive*.
 - [ ] *Runtime → Change runtime type → **T4 GPU***.
-- [ ] *(Sangat disarankan)* Siapkan 5–10 rekaman noise asli (kelas, kafe, kipas; masing-masing 10–60 detik), tanpa percakapan yang jelas terdengar. Lakukan **sebelum** run pertama.
-  - Sekitar 2–3 file ke `MyDrive/pitchperfect_asr/noise/test/`, untuk menguji model. Tanpa ini, eksperimen memakai *white noise* yang kurang realistis.
-  - Sisanya ke `MyDrive/pitchperfect_asr/noise/train/`, untuk augmentasi training. Tanpa ini, augmentasi noise **tidak aktif**.
-  - Jangan menaruh file yang sama di kedua folder. Idealnya tempat rekamannya juga berbeda.
+- [ ] Pastikan folder `MyDrive/pitchperfect_asr/noise/` **kosong atau tidak ada**, di semua run.
+
+> **Keputusan tim: noise memakai *white noise*.** Tidak perlu menyiapkan rekaman apa pun. Akibatnya:
+> - kondisi `noise_20db`, `noise_10db`, dan `noise_5db` diuji dengan white noise buatan;
+> - training berjalan **tanpa** augmentasi noise, jadi model tidak dilatih menghadapi noise.
+>
+> Bagian 7.1 harus mencetak `0 file` untuk noise training **dan** noise test. Kalau tidak 0, kosongkan folder itu, lalu jalankan ulang bagian 7.
 
 Jangan ubah konfigurasi (bagian 1.5) untuk run pertama.
 
@@ -262,13 +265,12 @@ Setiap perbaikan adalah **satu run baru**. Ubah hanya yang tertulis.
 | **P5** | `LEARNING_RATE = 5e-6`. Kalau sudah dicoba: `FREEZE_ENCODER = True` | Kata biasa memburuk, atau hasil tidak stabil | Belajar lebih lambat; recall bisa turun |
 | **P6** | `AMI_FILLER_SHARE = 0.8` | Recall rendah, precision tinggi | Filler karangan bertambah; periksa P dan F |
 | **P7** | Ganti model dasar ke `openai/whisper-tiny.en` | Recall atau WER mentok | Perlu ubah kode, lihat di bawah |
-| **P8** | Tambah rekaman di folder `noise/train/` (**jangan** ubah `noise/test/`) | Hasil bagus di `clean`, buruk di kondisi noise | – |
 
 **Cara menjalankan run baru:**
 1. Ganti nama folder run, misalnya `RUN_DIR = f"{DRIVE_ROOT}/runs/run2-p6"`. **Wajib**, karena kalau tidak, hasil run sebelumnya tertimpa.
 2. *Runtime → Restart session*.
 3. Jalankan semua bagian kecuali 8.4–8.9. `stock_models_val` di laporan run baru akan kosong, dan itu normal; pakai hasil run pertama.
-4. **Jangan ubah** `AMI_EVAL_HOURS`, `SEED`, `MAX_MEETING_SHARE`, `AMI_DISTANT_TEST_HOURS`, `NOISE_TEST_SNR_DB`, atau isi folder `noise/test/` di antara run. Kalau berubah, data evaluasinya berbeda dan hasil antar run tidak bisa dibandingkan.
+4. **Jangan ubah** `AMI_EVAL_HOURS`, `SEED`, `MAX_MEETING_SHARE`, `AMI_DISTANT_TEST_HOURS`, atau `NOISE_TEST_SNR_DB` di antara run, dan biarkan folder `noise/` tetap kosong. Kalau berubah, data evaluasinya berbeda dan hasil antar run tidak bisa dibandingkan.
 
 **Catatan P7 (`whisper-tiny.en`):** model ini khusus Inggris, sehingga mode bahasa Indonesia di app tidak akan berfungsi. Minta persetujuan tim dulu. Kode yang perlu diubah:
 - 6.1: hapus `set_prefix_tokens(...)`;
@@ -296,13 +298,19 @@ Ini bukan untuk memilih model, tetapi untuk mengetahui batas kemampuannya.
 | R `test.headset_mic` lebih rendah ≥ 10 poin dari R `val` | Hasil validasi terlalu optimistis. Laporkan angka `test` dan bahas penyebabnya |
 | R `test.distant_mic` jauh di bawah `headset_mic` | Model lemah untuk mic jauh. Sarankan pengguna mendekatkan HP |
 | WER naik bertahap: `clean` → `noise_20db` → `noise_10db` → `noise_5db` | Pola wajar. Laporkan tingkat pertama yang WER-nya naik ≥ 5 poin dari `clean` sebagai **batas kemampuan model** |
-| `noise_20db` sudah jauh lebih buruk dari `clean` | Model sangat peka: noise ringan pun mengganggu. Pertimbangkan P8 bila masih ada jatah run |
-| Hanya `noise_5db` yang memburuk | Model cukup tahan noise. Sarankan pengguna menghindari tempat yang sangat bising |
+| `noise_20db` sudah jauh lebih buruk dari `clean` | Model sangat peka: noise ringan pun mengganggu. Laporkan sebagai keterbatasan, dan sarankan pengguna berlatih di tempat tenang |
+| Hanya `noise_5db` yang memburuk | Model cukup tahan **white noise**. Jangan disimpulkan tahan terhadap kafe atau kelas ramai, karena itu tidak diuji |
 | `I_ft` (insertion) atau filler karangan naik seiring noise | Model mengarang kata dari noise. Catat di error analysis |
 | WER tidak berurutan (misalnya `noise_5db` lebih baik dari `noise_10db`) | Curigai kesalahan teknis atau sampel terlalu sedikit. Jangan menarik kesimpulan |
 | `fast_1.25x` jauh lebih buruk dari `clean` | Model lemah untuk bicara cepat |
 
-`test_conditions` hanya memakai 200 utterance per kondisi, jadi selisih kecil (kurang dari 5 poin recall) belum tentu bermakna. Bandingkan kondisi noise dan tempo dengan `clean`, bukan dengan `headset_mic`, karena hanya `clean` yang kalimatnya sama. Periksa juga `config.noise_files_test`: kalau 0, noise-nya *white noise*, dan itu harus disebut di laporan.
+`test_conditions` hanya memakai 200 utterance per kondisi, jadi selisih kecil (kurang dari 5 poin recall) belum tentu bermakna. Bandingkan kondisi noise dan tempo dengan `clean`, bukan dengan `headset_mic`, karena hanya `clean` yang kalimatnya sama.
+
+**Cara menyimpulkan hasil noise.** Model tidak dilatih dengan noise, jadi WER yang naik di kondisi noise **bukan** berarti fine-tuning gagal, dan bukan alasan untuk menambah run. Yang dibahas:
+1. Mulai di tingkat SNR mana akurasi turun?
+2. Apakah penurunan dari `clean` pada model fine-tuned lebih besar atau lebih kecil daripada baseline? Bandingkan (`WER_ft` noise − `WER_ft` clean) dengan (`WER_base` noise − `WER_base` clean).
+
+Laporan harus menyebut bahwa noise-nya white noise dan model tidak dilatih dengan augmentasi noise. `config.noise_files_train` dan `config.noise_files_test` harus bernilai 0; kalau tidak, run itu memakai setelan berbeda dan tidak bisa dibandingkan dengan run lain.
 
 ### 6.9 Contoh analisis (angka FIKTIF)
 
@@ -454,7 +462,7 @@ Kalau kamu AI yang diminta menganalisis hasil training ini, ikuti aturan berikut
 | `training` | `best_step`, `last_step`, `history` (step, `eval_loss`, `val_wer`, `val_filler_recall`) |
 | `val` | `baseline`, `finetuned`, dan `change` (masing-masing `change`, `low`, `high`) |
 | `test` | Bentuk yang sama dengan `val`, per kondisi mikrofon |
-| `test_conditions` | Baseline vs fine-tuned untuk clean, noise 20/10/5 dB, cepat, lambat |
+| `test_conditions` | Baseline vs fine-tuned untuk clean, white noise 20/10/5 dB, cepat, lambat |
 | `examples_val` | `missed_fillers`, `invented_fillers`, `word_errors` |
 
 Semua nilai dalam persen atau poin persen, kecuali `filler_count_ratio` (rasio) dan `false_fillers_per_min` (per menit).
