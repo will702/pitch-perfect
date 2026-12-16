@@ -40,7 +40,7 @@ Sebaliknya, transkrip **AMI Meeting Corpus** memuat `UM`, `UH`, dan `MM-HMM` apa
 **Noise:** tim memutuskan memakai *white noise* untuk kondisi eksperimen, jadi tidak ada rekaman yang perlu disiapkan. Training berjalan tanpa augmentasi noise. Notebook tetap mendukung rekaman asli lewat folder `noise/train/` dan `noise/test/` di `MyDrive/pitchperfect_asr/`, tetapi folder itu dibiarkan kosong.
 
 ### Apa yang dilakukan notebook terhadap data
-- **AMI train ±10 jam** (`ihm`), 60% di antaranya segmen yang mengandung `UM`/`UH`, supaya model cukup sering melihat filler.
+- **AMI train ±10 jam** (`ihm`), 25% di antaranya segmen yang mengandung `UM`/`UH` (dipilih di run 3; 60% membuat model mengarang filler, lihat [results/RUNS.md](results/RUNS.md)).
 - **AMI val dan test** masing-masing ±0,75 jam (`ihm`), ditambah test ±0,5 jam dari mic jauh (`sdm`), diambil acak. Split resmi AMI dibagi per rapat.
 - **Sebaran rapat:** dataset terurut per rapat, jadi porsi setiap rapat dibatasi (`MAX_MEETING_SHARE`) supaya data mencakup banyak rapat dan penutur.
 - Teks huruf kapital diubah ke huruf kecil (kecuali huruf pertama dan "I"). Ejaan filler diseragamkan ke kamus app (`lib/core/analysis/filler_detector.dart`): `umm`/`uhm`/`erm` → `um`, `uhh`/`er` → `uh`.

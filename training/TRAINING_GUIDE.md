@@ -10,7 +10,7 @@ Panduan ini untuk **orang yang menjalankan training** dan **AI yang membantunya 
 
 > **Untuk AI:** mulai dari [bagian 11](#11-instruksi-untuk-ai). Aturan di sana mengikat cara kamu membaca hasil.
 
-**Status:** notebook belum pernah dijalankan penuh di Colab. Yang sudah dites hanya logika teks, metrik, pemilihan data, perbandingan model, dan laporan, memakai data simulasi. Jadi error saat pertama kali dijalankan itu wajar; lihat [bagian 10](#10-kalau-ada-error).
+**Status:** sudah dijalankan penuh di Colab (L4) pada 16 Desember 2026. Run 3 terpilih; angka lengkap ada di [results/RUNS.md](results/RUNS.md).
 
 ---
 
@@ -409,9 +409,9 @@ Salin tabel ini ke laporan. Isi dari `decision_report.json`, blok `val`.
 
 | Run | Yang diubah | Alasan | best/last step | R | P | F | ΔL (low–high) | Putusan | Langkah berikutnya |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | – (default) | Run awal | | | | | | | |
-| 2 | | | | | | | | | |
-| 3 | | | | | | | | | |
+| 1 | – (default) | Run awal | 1500/2500 | 87,94 | 47,46 | 11,04 | -11,41 (-17,28 sampai -6,72) | MENGARANG FILLER | P4 |
+| 2 | `AMI_FILLER_SHARE = 0.35` | P4 | 1500/2500 | 81,76 | 84,24 | 1,14 | -11,82 (-17,54 sampai -7,22) | MENGARANG FILLER (tipis) | P4 lagi |
+| 3 | `AMI_FILLER_SHARE = 0.25` | P4 | 1250/2250 | 77,65 | 84,08 | 0,99 | -11,66 (-17,45 sampai -6,87) | TERIMA (tipis) | Tahap F |
 | 4 | | | | | | | | | |
 
 ---
