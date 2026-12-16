@@ -4,6 +4,8 @@
 
 Model dasar `openai/whisper-tiny` di-fine-tune supaya mentranskrip bahasa Inggris secara **verbatim** (filler `um`/`uh` tetap ditulis). Hasilnya diekspor ke 3 file yang dibaca app: `tiny-encoder.int8.onnx`, `tiny-decoder.int8.onnx`, `tiny-tokens.txt`.
 
+**Yang menjalankan training:** ikuti [TRAINING_GUIDE.md](TRAINING_GUIDE.md). Isinya langkah demi langkah, kriteria lolos, dan keputusan untuk setiap hasil.
+
 ---
 
 ## 1. Kenapa bahasa Inggris
@@ -39,7 +41,8 @@ Sebaliknya, transkrip **AMI Meeting Corpus** memuat `UM`, `UH`, dan `MM-HMM` apa
 
 ### Apa yang dilakukan notebook terhadap data
 - **AMI train ±10 jam** (`ihm`), 60% di antaranya segmen yang mengandung `UM`/`UH`, supaya model cukup sering melihat filler.
-- **AMI val dan test** masing-masing ±0,75 jam (`ihm`), ditambah test ±0,5 jam dari mic jauh (`sdm`), semuanya diambil acak. Split resmi AMI dibagi per rapat.
+- **AMI val dan test** masing-masing ±0,75 jam (`ihm`), ditambah test ±0,5 jam dari mic jauh (`sdm`), diambil acak. Split resmi AMI dibagi per rapat.
+- **Sebaran rapat:** dataset terurut per rapat, jadi porsi setiap rapat dibatasi (`MAX_MEETING_SHARE`) supaya data mencakup banyak rapat dan penutur.
 - Teks huruf kapital diubah ke huruf kecil (kecuali huruf pertama dan "I"). Ejaan filler diseragamkan ke kamus app (`lib/core/analysis/filler_detector.dart`): `umm`/`uhm`/`erm` → `um`, `uhh`/`er` → `uh`.
 - **Audit filler:** jumlah filler per jam per split.
 - **Pemutar sampel:** 8 segmen acak untuk didengar.
@@ -81,7 +84,7 @@ Setiap sel kode didahului penjelasan markdown: apa yang dilakukan sel itu, kenap
 Metrik: WER, CER, jumlah S/D/I, filler recall/precision (`um`, `uh`), serta RTF model ONNX int8 di CPU.
 
 ### Perbandingan model siap pakai (bagian 8.4–8.9)
-Tanpa training, empat model int8 dijalankan dengan sherpa-onnx pada audio test yang sama: `whisper-tiny` (dipakai app sekarang), `whisper-tiny.en`, NeMo Conformer-CTC small (13 juta parameter), dan NeMo FastConformer streaming 480 ms (114 juta parameter). Yang dibandingkan: filler recall beserta rentang 95%, precision, WER, RTF, dan ukuran file.
+Tanpa training, empat model int8 dijalankan dengan sherpa-onnx pada audio validasi yang sama: `whisper-tiny` (dipakai app sekarang), `whisper-tiny.en`, NeMo Conformer-CTC small (13 juta parameter), dan NeMo FastConformer streaming 480 ms (114 juta parameter). Yang dibandingkan: filler recall beserta rentang 95%, precision, WER, RTF, dan ukuran file.
 
 Kedua model NeMo punya token `um`/`uh`, tetapi belum ditemukan pengukuran publik yang menunjukkan apakah model itu benar-benar menuliskannya. Bagian ini mengukurnya.
 
@@ -92,6 +95,7 @@ Kedua model NeMo punya token `um`/`uh`, tetapi belum ditemukan pengukuran publik
 | `results/baseline_test.csv`, `baseline_conditions.csv` | Hasil sebelum fine-tune |
 | `results/model_comparison.csv`, `model_comparison_outputs.csv` | Perbandingan model siap pakai (alasan pemilihan model) |
 | `results/baseline_vs_finetuned_test.csv`, `..._conditions.csv` | Tabel utama perbandingan |
+| `results/decision_report.json` | Ringkasan untuk mengambil keputusan, dibaca bersama `TRAINING_GUIDE.md` |
 | `results/training_curve.png` | Kurva loss & val WER |
 | `results/substitutions_*.csv`, `per_utterance.csv` | Error analysis |
 | `results/wer_txt/` | File ref/hyp untuk cek silang dengan `dart run tool/wer.dart` |
@@ -123,5 +127,5 @@ Kedua model NeMo punya token `um`/`uh`, tetapi belum ditemukan pengukuran publik
 - **Mode bahasa Indonesia di app** tetap memakai model yang sama. Karena model hanya di-fine-tune dengan bahasa Inggris, kualitas bahasa Indonesia bisa turun (*catastrophic forgetting*). Notebook ini tidak mengukurnya.
 - **AMI berisi rapat, bukan presentasi.** Gaya bicaranya mirip (spontan, ada filler), tapi tidak sama.
 - **Kondisi noise dan tempo bersifat sintetis.** Hanya `distant_mic` yang merupakan kondisi rekaman nyata.
-- **Dataset di HuggingFace bisa berubah** (AMI memakai loading script). Notebook memakai `datasets==3.6.0` supaya script tetap didukung.
+- **Dataset di HuggingFace bisa berubah.** Notebook bergantung pada nama kolom `text`, `audio`, `meeting_id`, dan `audio_id` di `edinburghcstr/ami`.
 - **Script export sherpa-onnx bisa berubah.** Kalau gagal, pakai tag rilis yang sama dengan versi `sherpa_onnx` di `pubspec.lock` (`git clone --branch v1.13.8 ...`).
