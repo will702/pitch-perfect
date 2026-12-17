@@ -3,6 +3,7 @@
 Runtime: Colab **L4 High-RAM** (panduan menulis T4). Noise: white noise, tanpa augmentasi noise.
 Run terpilih: **run 3** (`AMI_FILLER_SHARE = 0.25`). Model ada di Google Drive:
 `MyDrive/pitchperfect_asr/runs/run3-share025/` (`final/`, `results/`, `sherpa-onnx/`).
+Diunggah (publik) ke https://huggingface.co/alexcsl10/pitchperfect-whisper-tiny-verbatim pada 17 Desember 2026.
 
 ## Log eksperimen (blok `val`, 748 utterance, 340 um/uh)
 

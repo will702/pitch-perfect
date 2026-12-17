@@ -9,12 +9,13 @@ class WhisperModelPaths {
   const WhisperModelPaths(this.encoder, this.decoder, this.tokens);
 }
 
-/// Downloads Whisper-tiny (multilingual, int8) once; inference is on-device.
+/// Downloads the fine-tuned verbatim Whisper-tiny (English, int8) once; inference is on-device.
+/// The model folder name changed so devices holding the stock model fetch the new one.
 class ModelManager {
   ModelManager({this.baseUrl = _defaultBase, this.dirOverride});
 
   static const _defaultBase =
-      'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main';
+      'https://huggingface.co/alexcsl10/pitchperfect-whisper-tiny-verbatim/resolve/main';
   static const _files = [
     'tiny-encoder.int8.onnx',
     'tiny-decoder.int8.onnx',
@@ -26,7 +27,7 @@ class ModelManager {
 
   Future<Directory> _dir() async {
     final d = dirOverride ??
-        Directory(p.join((await getApplicationSupportDirectory()).path, 'models', 'whisper-tiny'));
+        Directory(p.join((await getApplicationSupportDirectory()).path, 'models', 'whisper-tiny-verbatim'));
     await d.create(recursive: true);
     return d;
   }
