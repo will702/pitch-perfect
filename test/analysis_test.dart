@@ -26,12 +26,22 @@ void main() {
   group('filler detection', () {
     final d = FillerDetector();
     test('english incl. multi-word', () {
-      expect(d.count('Um, you know, I actually like it'),
-          {'um': 1, 'you know': 1, 'actually': 1, 'like': 1});
+      expect(d.count('Um, you know, I actually love it'),
+          {'um': 1, 'you know': 1, 'actually': 1});
+    });
+    test('hesitation spellings', () {
+      expect(d.count('Uhm, umm, erm, uh and er'),
+          {'uhm': 1, 'umm': 1, 'erm': 1, 'uh': 1, 'er': 1});
+    });
+    test('like as filler vs normal word', () {
+      expect(d.count('It was, like, really good'), {'like': 1});
+      expect(d.count('I like the idea'), isEmpty);
+      expect(d.count('Users like it when it is fast'), isEmpty);
+      expect(d.count('We look like a team'), isEmpty);
     });
     test('indonesian', () {
       expect(d.count('Eee jadi anu emm kayak mungkin'),
-          {'eee': 1, 'jadi': 1, 'anu': 1, 'emm': 1, 'kayak': 1, 'mungkin': 1});
+          {'eee': 1, 'anu': 1, 'emm': 1, 'kayak': 1});
     });
     test('no false positives on substrings', () {
       expect(d.count('umbrella unlike'), isEmpty);

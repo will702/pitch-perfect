@@ -1,14 +1,43 @@
 import 'text_normalizer.dart';
 
 const defaultFillers = <String>[
-  // English
-  'um', 'uh', 'like', 'actually', 'basically', 'you know',
-  // Indonesian
-  'eh', 'emm', 'eee', 'anu', 'jadi', 'kayak', 'mungkin',
+  // English hesitation sounds, including the spellings the ASR emits.
+  'um', 'umm', 'uhm', 'uh', 'uhh', 'er', 'erm', 'ehm',
+  // English discourse markers.
+  'like', 'actually', 'basically', 'you know',
+  // Indonesian.
+  'eh', 'emm', 'eem', 'eee', 'anu', 'kayak',
 ];
 
+/// Words that are fillers only in some positions. A guard returns false when
+/// the neighbouring tokens show the word is used with its normal meaning.
+final _guards = <String, bool Function(List<String> t, int i)>{
+  'like': _likeIsFiller,
+};
+
+const _beforeRealLike = {
+  'i', 'we', 'you', 'they', 'would', 'do', "don't", 'did', "didn't", 'does',
+  "doesn't", 'to', 'feel', 'feels', 'felt', 'look', 'looks', 'looked',
+  'sound', 'sounds', 'seem', 'seems', 'taste', 'tastes', 'something',
+  'nothing', 'anything', 'just', 'much', 'more', 'most', 'looking',
+  "i'd", "we'd", "they'd", "you'd", 'people', 'users', 'customers',
+};
+
+const _afterRealLike = {
+  'a', 'an', 'the', 'to', 'this', 'that', 'these', 'those', 'my', 'your',
+  'our', 'his', 'her', 'their', 'it', 'me', 'us', 'them', 'him', 'you',
+  'what', 'how', 'when', 'i', 'we', 'they', 'he', 'she', 'being', 'doing',
+};
+
+bool _likeIsFiller(List<String> t, int i) {
+  if (i > 0 && _beforeRealLike.contains(t[i - 1])) return false;
+  if (i + 1 < t.length && _afterRealLike.contains(t[i + 1])) return false;
+  return true;
+}
+
 /// Rule-based, approximate (ARCHITECTURE §11). Multi-word phrases are matched
-/// first, longest phrase wins; tokens are never double-counted.
+/// first, longest phrase wins; tokens are never double-counted. Ambiguous
+/// words such as "like" are skipped when the context shows normal usage.
 class FillerDetector {
   FillerDetector([Iterable<String> fillers = defaultFillers])
       : _phrases = (fillers.map(tokenize).where((p) => p.isNotEmpty).toList()
@@ -31,6 +60,10 @@ class FillerDetector {
             ok = false;
             break;
           }
+        }
+        if (ok && p.length == 1) {
+          final guard = _guards[p[0]];
+          if (guard != null && !guard(tokens, i)) ok = false;
         }
         if (ok) {
           final key = p.join(' ');
