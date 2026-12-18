@@ -1,60 +1,36 @@
-# PitchPerfect — Evaluation Protocol (Milestone 10)
+# Evaluation protocol
 
-The app and tools are built; recording the dataset and running the user study are manual steps.
+## Controlled recognition test
 
-## 1. ASR accuracy (WER / CER)
+Use a physical Android device with local Whisper enabled. Log build commit, model revision, phone, Android version, microphone distance, speaker ID, room, playback level and date. After model setup, switch to airplane mode and confirm partial text changes before stopping. Capture screenshots with consent.
 
-**Dataset** — 5–10 utterances (15–40 s) per condition, each with a ground-truth transcript:
+For each language (English, Indonesian), prepare 5–10 short presentation passages of 15–40 seconds with manually verified verbatim references. Use the same speakers, passages, device and placement across conditions. Alternate condition order. Compare quiet normal speech with moderate background noise at normal pace, then fast (>180 WPM) and slow (<100 WPM) speech in quiet. Record actual pace and noise source. Compare the original and revised builds under matched conditions before claiming improvements.
 
-| Condition | Language |
-|---|---|
-| Quiet | EN, ID |
-| Moderate background noise | EN, ID |
-| Fast speech (> 180 WPM) | EN, ID |
-| Slow speech (< 100 WPM) | EN, ID |
+Use one session per passage. Copy final text without timestamps into one hypothesis line per reference. Keep a blank hypothesis for missed speech. Document failed or incomplete sessions separately. Exclude simulation. Do not commit identifiable transcripts or raw audio.
 
-**Procedure**
-1. Practice session (Whisper on in Settings) while reading/playing each utterance.
-2. From the result screen, copy the transcript into `hyp_<condition>.txt`, one utterance per line.
-3. Write the matching ground truth to `ref_<condition>.txt`, same line order.
-4. `dart run tool/wer.dart ref_quiet_en.txt hyp_quiet_en.txt` → per-line and corpus WER/CER.
-5. Put corpus WER per condition in an accuracy table.
-
-Text is lowercased and punctuation-stripped before comparison (`lib/core/benchmark/wer.dart`).
-
-## 2. Latency
-
-After a session, the result screen has **Export latency benchmark (JSON)**. It writes
-`benchmark_<id>.json` to the app documents directory (pull with `adb` / device file explorer).
-
-Each sample holds `audio_timestamp`, `inference_started_at`, `result_received_at`, `rendered_at`:
-
-- **inference** = result_received_at − inference_started_at
-- **end-to-end** = rendered_at − (wall time the audio was spoken)
-
-```
+```sh
+dart run tool/wer.dart ref_quiet_en.txt hyp_quiet_en.txt
 dart run tool/latency_stats.dart benchmark_*.json
 ```
 
-Prints mean / median / P95. Target: partial transcript < 2 s.
-Only measure with the real engine (the mock emits instantly).
+Run separately per build, language and condition. WER = (substitutions + deletions + insertions) / reference words. CER uses normalized characters. Inspect paired lines and classify examples by error type, proper names, terminology, pace and noise.
 
-## 3. App performance
+| Build / language / condition | Passages | Ref words | S / D / I | WER | CER | Partial n / median / P95 ms | Final n / median / P95 ms | Failures |
+|---|---|---|---|---|---|---|---|---|
 
-- 10+ minute session with Android Studio Profiler (or `flutter run --profile` + DevTools).
-- Record CPU %, memory at 1/5/10 min (should be flat — buffers are bounded), dropped frames.
-- Optional: battery % before/after.
+## Responsiveness
 
-## 4. User study
+Export benchmark JSON from the result screen immediately after each run. Retrieve benchmark_<id>.json from app documents using Android Studio Device Explorer on a debuggable build. Group files before running the CLI. Legacy exports without metadata require manual provenance checks.
 
-Recruit 5–10 users. Each does one 2–3 min practice, then rates (Likert 1–5, 1 = strongly disagree):
+Inference measures decode start to app receipt. End-to-end estimates the delay from the last included audio sample to the Flutter frame callback, anchored to the first chunk. It excludes speech accumulation before that sample and physical display latency. Missing renders are unknown. Record time to first visible partial separately with an external stopwatch. Report count, mean, median and P95 separately by result kind. Test the existing under-two-second partial target. Profile CPU, memory at 1/5/10 minutes and dropped frames during sustained speech.
 
-1. The live feedback was understandable.
-2. The live feedback was useful.
-3. The live feedback was distracting.
-4. I became more aware of my speaking speed.
-5. I would use this app before a real presentation.
+## Moderated study
 
-Open questions: What was most helpful? What was annoying? What is missing?
+Recruit at least five real university students preparing presentations unless the lecturer approves an exception. Obtain consent, assign anonymous IDs and record language and presentation experience. Ask each to set up a 2–3 minute rehearsal, speak with key points, review earlier text, return to live, stop and locate one improvement in history. Observe hesitation, errors, missed words, lag and assistance.
 
-Tabulate mean and standard deviation per question; summarize open answers by theme.
+Rate each item from 1 (very poor) to 5 (excellent). Ask what helped, what distracted them and what they would change.
+
+| ID | Ease | Responsiveness | Transcript quality | Coaching usefulness | Satisfaction | Observations and feedback |
+|---|---|---|---|---|---|---|
+
+Report counts, means and spread. For each recurring theme link a specific observation to WER, error examples or timing data, note conflicting evidence and justify the recommended change. Leave tables empty until measured.

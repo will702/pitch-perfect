@@ -1,0 +1,40 @@
+---
+config:
+  theme: base
+  themeCSS: ".label, .label *, .edgeLabel, .edgeLabel * { font-family: Arial, sans-serif !important; }"
+  themeVariables:
+    fontFamily: "Helvetica Neue, Arial, sans-serif"
+    fontSize: "18px"
+    lineColor: "#44736F"
+    edgeLabelBackground: "#F7FBFA"
+  flowchart:
+    htmlLabels: true
+    curve: monotoneY
+    nodeSpacing: 52
+    rankSpacing: 36
+    diagramPadding: 26
+    padding: 18
+    wrappingWidth: 310
+---
+flowchart TB
+  mic("Microphone · 16 kHz mono<br/>PCM16 → Float32 audio chunks")
+  asr("Speech recognition<br/>Whisper Tiny INT8")
+  dsp("Voice analysis<br/>RMS energy · YIN pitch")
+  session("Practice session controller<br/>Metrics and feedback rules")
+  live("While speaking<br/>Transcript · Pace · Coaching tip")
+  finish("After Stop<br/>Finish analysis · Score delivery")
+  history("Local history · Drift<br/>Final text, metrics and feedback")
+  mic --> asr & dsp
+  asr -->|Partial and final text| session
+  dsp -->|Voice features| session
+  session --> live
+  session --> finish
+  finish --> history
+  classDef dark fill:#064E49,stroke:#064E49,color:#FFFFFF,rx:16,ry:16
+  classDef mint fill:#D4F4E9,stroke:#60998C,color:#103E39,rx:14,ry:14
+  classDef blue fill:#E0EFFB,stroke:#7396AF,color:#163E5A,rx:14,ry:14
+  classDef sand fill:#FFF1CD,stroke:#C4A05C,color:#654416,rx:14,ry:14
+  class mic,session dark
+  class asr,live mint
+  class dsp blue
+  class finish,history sand

@@ -1,0 +1,8 @@
+icons_launcher:
+  image_path: assets/brand/icon.png
+  platforms:
+    android:
+      enable: true
+      adaptive_background_color: "#101918"
+      adaptive_foreground_image: assets/brand/foreground.png
+      adaptive_monochrome_image: assets/brand/monochrome.png

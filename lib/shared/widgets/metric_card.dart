@@ -9,14 +9,28 @@ class MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Card(
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(value, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 2),
-          Text(label, style: t.labelMedium),
-        ]),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                style: t.headlineSmall?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(label, textAlign: TextAlign.center, style: t.labelMedium),
+          ],
+        ),
       ),
     );
   }

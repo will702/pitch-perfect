@@ -1,5 +1,7 @@
 # PitchPerfect — Product & Technical Specification
 
+[COMP6822001 guidelines](comp6822001_final_project_guidelines.md) govern assessment. Use the [report checklist](docs/REPORT.md) to distinguish implementation from evidence. Keep live intermediate text, local inference, privacy and benchmark instrumentation intact. Document material AI assistance and student verification separately. Never substitute simulated runs for experiments or real participants. The primary study group is university students rehearsing English or Indonesian class presentations.
+
 ## 1. Project Overview
 
 **Project Name:** PitchPerfect  
@@ -472,58 +474,15 @@ Charts:
 
 ## 11. Speech Recognition Strategy
 
-Architecture should isolate speech recognition behind an interface.
+[SpeechRecognitionEngine](lib/core/speech/speech_recognition_engine.dart) separates recognition from the UI. The Android app uses multilingual Whisper Tiny INT8 through sherpa-onnx for English and Indonesian. Its `recognize` stream delivers intermediate text during speech and commits final segments at utterance boundaries.
 
-```dart
-abstract class SpeechRecognitionEngine {
-  Future<void> initialize();
-
-  Stream<SpeechRecognitionResult> transcribe(
-    Stream<AudioChunk> audioStream,
-  );
-
-  Future<void> dispose();
-}
-```
-
-This enables models/implementations to be swapped without rewriting the UI.
-
-Candidate backends may include:
-
-- Whisper-family models.
-- whisper.cpp through FFI/platform channel.
-- ONNX Runtime.
-- Native local speech model.
-- Server backend only as temporary development fallback.
-
-Final project preference:
-
-```text
-On-device / local inference.
-```
+Recognition must run on the device. The initial model download transfers model assets only. The selectable mock engine is for testing. See the [local inference design](ARCHITECTURE.md#7-local-model-integration).
 
 ---
 
 ## 12. Audio Analysis Engine
 
-```dart
-abstract class AudioAnalysisEngine {
-  AudioFeatures analyze(AudioChunk chunk);
-}
-```
-
-Example output:
-
-```dart
-class AudioFeatures {
-  final double rms;
-  final double? f0Hz;
-  final bool voiced;
-  final double timestamp;
-}
-```
-
-Potential algorithms:
+[AudioAnalysisEngine](lib/core/analysis/audio_analysis_engine.dart) consumes the same audio stream and emits [AudioFeatureSample](lib/core/analysis/audio_features.dart) events with an audio timestamp, RMS energy, optional pitch in Hz and a voiced flag. The current implementation runs in a separate Dart isolate with a 1,024-sample window and 512-sample hop.
 
 ### Energy
 RMS:
@@ -534,14 +493,7 @@ sqrt(sum(x²) / N)
 
 ### Pitch / F0
 
-Candidate algorithms:
-
-- YIN.
-- Autocorrelation.
-- pYIN.
-- Native DSP implementation.
-
-For MVP, YIN is recommended because it is relatively straightforward and robust for voice.
+The [YIN detector](lib/core/analysis/pitch_detector.dart) estimates fundamental frequency for voiced frames. Pitch variation is a coaching signal.
 
 ---
 

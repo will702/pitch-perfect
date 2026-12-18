@@ -46,6 +46,15 @@ void main() {
     test('no false positives on substrings', () {
       expect(d.count('umbrella unlike'), isEmpty);
     });
+    test('filler detection extended variants and excludes mungkin', () {
+      final d = FillerDetector();
+      final result = d.count('umm uhh erm hmm mungkin nanti saja');
+      expect(result, {'umm': 1, 'uhh': 1, 'erm': 1, 'hmm': 1});
+    });
+    test('mm-hmm is agreement, not hesitation', () {
+      expect(d.count('Mm-hmm, that works'), isEmpty);
+      expect(d.count('Hmm, let me think'), {'hmm': 1});
+    });
   });
 
   group('wpm', () {

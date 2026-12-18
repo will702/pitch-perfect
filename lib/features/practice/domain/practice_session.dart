@@ -49,6 +49,14 @@ class MetricSnapshot {
 class PracticeSession {
   final String id;
   final SessionConfig config;
+  final String engine;
+  final String? modelRevision;
+  final bool complete;
+  String get sourceLabel => switch (engine) {
+    'whisper-tiny-int8' => 'Whisper Tiny',
+    'mock' => 'Simulated',
+    _ => 'Unknown engine',
+  };
   final DateTime startedAt;
   final DateTime? endedAt;
   final SessionMetrics metrics;
@@ -63,6 +71,9 @@ class PracticeSession {
   const PracticeSession({
     required this.id,
     required this.config,
+    this.engine = 'unknown',
+    this.modelRevision,
+    this.complete = true,
     required this.startedAt,
     required this.endedAt,
     required this.metrics,
@@ -75,6 +86,5 @@ class PracticeSession {
     this.missedScriptSentences = const [],
   });
 
-  Duration get duration =>
-      (endedAt ?? DateTime.now()).difference(startedAt);
+  Duration get duration => (endedAt ?? DateTime.now()).difference(startedAt);
 }

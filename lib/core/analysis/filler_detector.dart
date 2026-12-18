@@ -2,10 +2,10 @@ import 'text_normalizer.dart';
 
 const defaultFillers = <String>[
   // English hesitation sounds, including the spellings the ASR emits.
-  'um', 'umm', 'uhm', 'uh', 'uhh', 'er', 'erm', 'ehm',
+  'um', 'umm', 'uhm', 'uh', 'uhh', 'er', 'erm', 'ehm', 'hmm',
   // English discourse markers.
   'like', 'actually', 'basically', 'you know',
-  // Indonesian.
+  // Indonesian. 'jadi' and 'mungkin' are left out: they are ordinary words.
   'eh', 'emm', 'eem', 'eee', 'anu', 'kayak',
 ];
 
@@ -13,6 +13,8 @@ const defaultFillers = <String>[
 /// the neighbouring tokens show the word is used with its normal meaning.
 final _guards = <String, bool Function(List<String> t, int i)>{
   'like': _likeIsFiller,
+  // "mm-hmm" tokenizes to "mm hmm" and means "yes", not hesitation.
+  'hmm': (t, i) => i == 0 || t[i - 1] != 'mm',
 };
 
 const _beforeRealLike = {

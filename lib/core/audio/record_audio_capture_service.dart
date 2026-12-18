@@ -33,13 +33,14 @@ class RecordAudioCaptureService implements AudioCaptureService {
       throw StateError('Microphone permission denied');
     }
     final out = StreamController<AudioChunk>();
-    _out = out;
+
     var samplesSeen = 0;
     final raw = await _recorder.startStream(const RecordConfig(
       encoder: AudioEncoder.pcm16bits,
       sampleRate: kSampleRate,
       numChannels: 1,
     ));
+    _out = out;
     _sub = raw.listen(
       (bytes) {
         final samples = pcm16ToFloat(bytes);
@@ -61,19 +62,27 @@ class RecordAudioCaptureService implements AudioCaptureService {
   @override
   Future<void> stop() async {
     try {
-      await _sub?.cancel();
       if (await _recorder.isRecording()) await _recorder.stop();
     } finally {
+      await _sub?.cancel();
       _sub = null;
       final out = _out;
       _out = null;
-      if (out != null && !out.isClosed) await out.close();
+      if (out != null && !out.isClosed) {
+        // Cancellation during start can leave a single-subscription stream unlistened.
+        final listening = out.hasListener;
+        final closed = out.close();
+        if (listening) await closed;
+      }
     }
   }
 
   @override
   Future<void> dispose() async {
-    await stop();
-    await _recorder.dispose();
+    try {
+      await stop();
+    } finally {
+      await _recorder.dispose();
+    }
   }
 }
