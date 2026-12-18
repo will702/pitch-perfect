@@ -45,3 +45,8 @@ app.*.map.json
 /android/app/release
 benchmark_*.json
 android/build/
+
+# ASR training data & runs (recordings of people: never commit)
+/training/dataset/
+/training/runs/
+/training/*homostoria*

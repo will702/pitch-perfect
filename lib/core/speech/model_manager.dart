@@ -11,21 +11,24 @@ class WhisperModelPaths {
   const WhisperModelPaths(this.encoder, this.decoder, this.tokens);
 }
 
-/// Downloads Whisper-tiny (multilingual, int8) once; inference is on-device.
+/// Downloads the fine-tuned verbatim Whisper-tiny (English, int8) once; inference is on-device.
+/// The model folder name changed so devices holding the stock model fetch the new one.
 class ModelManager {
   ModelManager({this.baseUrl = _defaultBase, this.dirOverride});
 
   static const _defaultBase =
-      'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/$revision';
-  static const revision = '65176e2deb88badc814a94058666cadccc29b61c';
+      'https://huggingface.co/alexcsl10/pitchperfect-whisper-tiny-verbatim/resolve/$revision';
+  // Fine-tuned run 3 (training/results/RUNS.md). tiny-tokens.txt is identical
+  // to the stock sherpa-onnx Whisper-tiny tokens file.
+  static const revision = '0a5cb747bcd0867a3672fb18f43799a034311fcb';
   static const _manifest = {
     'tiny-encoder.int8.onnx': (
-      12937772,
-      'd24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434',
+      12926470,
+      '146ecdedc9718c0af1e53e6b436a695c0af1013768d853b2d6ec7775fd0bb5f8',
     ),
     'tiny-decoder.int8.onnx': (
-      89855401,
-      'd2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925',
+      89846458,
+      'de2c8d31e2cd10bbf21dbabcd431a037ee4d07be7d9e382014216a48adae0ae8',
     ),
     'tiny-tokens.txt': (816730, 'b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126'),
   };
@@ -49,7 +52,7 @@ class ModelManager {
   Future<Directory> _dir() async {
     final d =
         dirOverride ??
-        Directory(p.join((await getApplicationSupportDirectory()).path, 'models', 'whisper-tiny'));
+        Directory(p.join((await getApplicationSupportDirectory()).path, 'models', 'whisper-tiny-verbatim'));
     await d.create(recursive: true);
     return d;
   }
