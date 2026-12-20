@@ -77,21 +77,23 @@ On-device evaluation was conducted on the physical POCO (`24069PC21G`) smartphon
 
 ### 5.2 Controlled Recognition and Latency Summary (Airplane Mode, Offline)
 
-All 7 controlled conditions below were executed **100% offline in Airplane Mode** on the physical POCO (`24069PC21G`) smartphone using the fine-tuned `whisper-tiny-int8` model (`rev 0a5cb74`). Each session used the same 5-passage controlled script (**114 reference words** for English; **103 reference words** for Indonesian). Background noise was simulated by playing pop music (*Taylor Swift – Call It What You Want*) at moderate volume from a laptop. Metrics were computed using `dart run tool/wer.dart` and `dart run tool/latency_stats.dart`.
+All 7 controlled conditions below were executed **100% offline in Airplane Mode** on the physical POCO (`24069PC21G`) smartphone using the fine-tuned `whisper-tiny-int8` model (`rev 0a5cb74`). Each condition is one continuous recording (40–73 s) of the same controlled script per language (one script in five parts; **114 reference words** for English, **103** for Indonesian). This deviates from the [evaluation protocol](EVALUATION.md), which asks for one session per passage and 5–10 passages. The `1:42` script row below is a separate session: its result screenshots show Wi-Fi enabled, so it is not airplane-mode evidence. Background noise was simulated by playing pop music (*Taylor Swift – Call It What You Want*) at moderate volume from a laptop. Metrics were computed using `dart run tool/wer.dart` and `dart run tool/latency_stats.dart`.
 
 | Build / language / condition | Passages | Ref words | S / D / I | WER | CER | Partial n / median / P95 ms | Final n / median / P95 ms | Failures |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Baseline (`whisper-tiny`) / EN / quiet normal *(legacy combined JSON)* | 1 | — | — | — | — | Combined `n=64` / `450.0` / `1,269.5` | *(combined in legacy export)* | 0 |
 | Fine-Tuned (`rev 0a5cb74`) / EN / quiet normal (1:42 script, 107 WPM) | 1 | 177 | *(filler test)* | — | — | `82` / `301.0` / `541.8` | `15` / `431.0` / `949.1` | 0 |
-| Fine-Tuned (`rev 0a5cb74`) / EN / quiet normal | 5 | 114 | `11 / 2 / 0` | **11.40%** | **5.68%** | `36` / `592` / `1,236` | `2` / `1,131` / `1,468` | 0 |
-| Fine-Tuned (`rev 0a5cb74`) / EN / moderate noise *(pop music)* | 5 | 114 | `6 / 1 / 3` | **8.77%** | **4.30%** | `45` / `450` / `728` | `4` / `1,015` / `1,087` | 0 |
-| Fine-Tuned (`rev 0a5cb74`) / EN / fast (47 s, ~146 WPM) | 5 | 114 | `5 / 0 / 3` | **7.02%** | **3.38%** | `32` / `538` / `1,257` | `2` / `1,698` / `2,378` | 0 |
-| Fine-Tuned (`rev 0a5cb74`) / EN / very fast (40 s, ~171 WPM) | 5 | 114 | `4 / 0 / 1` | **4.39%** | **2.30%** | `27` / `533` / `1,455` | `2` / `1,901` / `2,902` | 0* |
-| Fine-Tuned (`rev 0a5cb74`) / EN / slow (<100 WPM) | 5 | 114 | `9 / 2 / 4` | **13.16%** | **4.61%** | `63` / `410` / `660` | `5` / `764` / `1,188` | 0 |
-| Fine-Tuned (`rev 0a5cb74`) / ID / quiet normal | 5 | 103 | `46 / 1 / 8` | **53.40%** | **14.06%** | `46` / `479` / `810` | `4` / `915` / `1,042` | 0 |
-| Fine-Tuned (`rev 0a5cb74`) / ID / moderate noise *(pop music)* | 5 | 103 | `48 / 0 / 8` | **54.37%** | **16.76%** | `38` / `532` / `1,219` | `4` / `940` / `2,124` | 0 |
+| Fine-Tuned (`rev 0a5cb74`) / EN / quiet normal | 1 | 114 | `11 / 2 / 0` | **11.40%** | **5.68%** | `36` / `592` / `1,236` | `2` / `1,131` / `1,468` | 0 |
+| Fine-Tuned (`rev 0a5cb74`) / EN / moderate noise *(pop music)* | 1 | 114 | `6 / 1 / 3` | **8.77%** | **4.30%** | `45` / `450` / `728` | `4` / `1,015` / `1,087` | 0 |
+| Fine-Tuned (`rev 0a5cb74`) / EN / fast (47 s, ~146 WPM) | 1 | 114 | `5 / 0 / 3` | **7.02%** | **3.38%** | `32` / `538` / `1,257` | `2` / `1,698` / `2,378` | 0 |
+| Fine-Tuned (`rev 0a5cb74`) / EN / very fast (40 s, ~171 WPM) | 1 | 114 | `4 / 0 / 1` | **4.39%** | **2.30%** | `27` / `533` / `1,455` | `2` / `1,901` / `2,902` | 0* |
+| Fine-Tuned (`rev 0a5cb74`) / EN / slow (<100 WPM) | 1 | 114 | `9 / 2 / 4` | **13.16%** | **4.61%** | `63` / `410` / `660` | `5` / `764` / `1,188` | 0 |
+| Fine-Tuned (`rev 0a5cb74`) / ID / quiet normal | 1 | 103 | `46 / 1 / 8` | **53.40%** | **14.06%** | `46` / `479` / `810` | `4` / `915` / `1,042` | 0 |
+| Fine-Tuned (`rev 0a5cb74`) / ID / moderate noise *(pop music)* | 1 | 103 | `48 / 0 / 8` | **54.37%** | **16.76%** | `38` / `532` / `1,219` | `4` / `940` / `2,124` | 0 |
 
 *\*Note on Fast Speech: During initial rapid-speech attempts, speaking excessively fast without micro-pauses occasionally caused unstable segmentation; once retried at a sustained ~146–171 WPM pace, transcription completed with 0 failures and the lowest English WER (4.39%), though finalization P95 latency exceeded 2,000 ms (`2,378–2,902 ms`) due to longer uninterrupted audio buffers.*
+
+*Final-segment sample note: 6 of the 29 final segments in the seven controlled exports have no recorded render time and are excluded from final end-to-end latency. Final P95 is interpolated from only 2–5 samples per condition. One final segment exceeded 2,000 ms in each of EN fast (`2,453 ms`), EN very fast (`3,013 ms`) and ID noise (`2,329 ms`).*
 
 #### Key Quantitative Findings
 
@@ -154,7 +156,7 @@ Inspecting the paired reference script and fine-tuned hypothesis reveals three d
 | Timestamp | Reference (Ground Truth) | Hypothesis (Fine-Tuned ASR) | Error Type & Technical Explanation |
 | :--- | :--- | :--- | :--- |
 | `[01:26]` | `...every single day, umm,` | `...every single day mm` | **Hesitation Spelling Variant (Missed Filler):** ASR preserved the acoustic hesitation but transcribed it as `"mm"`, which is not in `defaultFillers`, causing 1 missed filler count. |
-| `[01:31]` | `...more confident and, like,` | `...more confident and like` | **Segment-Boundary Filtering (Missed Filler):** ASR transcribed `"like"` accurately at the end of the chunk, yet only 2 of 3 `"like"` tokens were counted—likely filtered by context rules or chunk boundary splits. |
+| `[01:31]` | `...more confident and, like,` | `...more confident and like` | **Counted Correctly:** this `"like"` was counted. The missed one is at `[00:11]` (`"is like the best way"`): the context rule in `filler_detector.dart` skips `"like"` before `"the"`, so the miss comes from the counting rule, not from ASR or a segment boundary. |
 | `[00:29]` / `[01:20]` | `Instead, erm,` / `In the end, erm,` | `Incept um` / `Indian uh` | **Phonetic Substitution + Filler Normalization:** Low-parameter `tiny` quantization confused phonetically similar openings (`Instead` → `Incept`; `In the end` → `Indian`), while normalizing `erm` into `um`/`uh` (still counted correctly as fillers). |
 | `[00:03]` / `[00:11]` | `without burning out` / `five hours straight` | `without running up` / `five hours three` | **Acoustic Substitution:** Consonant/vowel confusion typical of `whisper-tiny-int8` in continuous speech. |
 | `[00:45]` / `[00:51]` | `During that break` / `drink some water` | `Doing that break` / `during some water` | **Acoustic Substitution:** Minimal-pair phonetic drift (`During` → `Doing`, `drink` → `during`). |
@@ -163,7 +165,20 @@ Inspecting the paired reference script and fine-tuned hypothesis reveals three d
 ### 5.6 Key Technical Limitations Identified
 
 1. **Indonesian Catastrophic Forgetting:** Because verbatim Indonesian disfluency datasets were unavailable, single-language English fine-tuning on a compact multilingual backbone (`whisper-tiny`) degraded Indonesian transcription accuracy (`53.40–54.37%` WER vs. `4.39–13.16%` in English). Supporting both languages reliably in future iterations requires either mixed-language verbatim fine-tuning or routing `EN` and `ID` modes to separate models in `ModelManager`.
-2. **Sampling & Hardware Scope:** Controlled multi-condition WER/CER measurements were collected from a single speaker on one physical Android device (POCO `24069PC21G`), and baseline `whisper-tiny` was not re-evaluated on the 5-passage WER script for a direct WER-to-WER delta. Broader multi-speaker, multi-device testing and sustained 5–10 minute CPU/memory profiling remain for future work.
+2. **Sampling & Hardware Scope:** Controlled multi-condition WER/CER measurements were collected from a single speaker on one physical Android device (POCO `24069PC21G`), and baseline `whisper-tiny` was not re-evaluated on the controlled script on the phone, so no on-device WER delta exists. Section 5.7 compares both models on a public dataset off-device. Broader multi-speaker, multi-device testing and sustained 5–10 minute CPU/memory profiling remain for future work.
+
+### 5.7 Stock vs. Fine-Tuned Comparison on FLEURS (Off-Device)
+
+Run on 2026-12-19 on a Mac with Python `sherpa-onnx`, not on the phone. Both INT8 models (stock `csukuangfj/sherpa-onnx-whisper-tiny` and fine-tuned rev `0a5cb74`, SHA-256 matching the app manifest) decoded the same human recordings from the FLEURS test split. Selection: the first 200 archive entries per language with no digits in the reference and at most 20 s long. Each file was decoded whole, without the app's live segmentation. Scored with `tool/wer.dart`.
+
+| Language | Utterances / ref words | Stock WER / CER | Fine-tuned WER / CER | WER change (95% bootstrap interval) |
+| :--- | :---: | :---: | :---: | :---: |
+| English | 200 / 4,234 | 13.08% / 6.16% | 21.14% / 9.08% | +8.1 points (6.0 to 10.0) |
+| Indonesian | 200 / 3,676 | 59.41% / 22.00% | 76.88% / 25.93% | +17.5 points (14.0 to 20.8) |
+
+- **Trade-off:** fine-tuning improved WER and filler recall on AMI meeting speech but worsened WER on read FLEURS speech in both languages.
+- **Indonesian was already weak:** the Whisper paper reports 51.7% WER for `tiny` on FLEURS Indonesian ([Radford et al., 2022](https://arxiv.org/pdf/2212.04356), Table 13). Fine-tuning added to an existing weakness.
+- **Limits:** FLEURS is read speech, not presentations. Some hypotheses write numbers as digits while references use words (English: 14 stock, 1 fine-tuned; Indonesian: 17 stock, 4 fine-tuned), which counts against the stock model more often. Results are not comparable with the controlled phone sessions.
 
 ## 6. User testing
 Document recruitment, relevant experience, participant count, tasks, observation method, ratings and consented feedback. Include lecturer approval for any exception to the minimum.
@@ -183,6 +198,7 @@ Assess each objective using evidence. Summarize findings, remaining limitations 
 | 3 | OpenAI Codex | Project documentation | Explain the workflow and align contributor guides | Mermaid source, rendered diagram and Nano Banana prompt | Pending student comparison with the implementation |
 | 4 | Nano Banana | Workflow illustration | Illustrate the [Mermaid diagram](diagrams/pitchperfect.mmd) using the [image prompt](diagrams/NANO_BANANA.md) | [Workflow illustration](diagrams/rehearsal-workflow.jpg) | Pending student review of labels, arrows and privacy statement |
 | 5 | OpenAI Codex | Visual design, tooling and testing | Polish the rehearsal app, icon and repository with project-local tools | Original SVG mark, launcher assets, six screens, Flutter skills and MCP config, layout tests and simulated README renders | Pending student review and physical Android checks |
+| 6 | Claude Code | Presentation draft, evidence check and model comparison | Build slides from the rubric, check raw WER/latency files, find a stock-model comparison | Slide deck, corrections in sections 5.2 and 5.6, section 5.7 | Pending student review and rerun of the comparison |
 
 Add prior material uses, verification evidence, errors identified and decisions to accept, revise or reject suggestions. Automated checks alone do not establish student understanding. Complete this log before endorsing the following required wording.
 

@@ -1,0 +1,222 @@
+% PitchPerfect - Project Progress Report
+% Build: latexmk -pdf progress-report.tex   (or: pdflatex progress-report.tex, run twice)
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\usepackage{hyperref}
+
+\definecolor{accent}{HTML}{2F5DA8}
+\definecolor{done}{HTML}{2E7D32}
+\definecolor{partial}{HTML}{C77700}
+\definecolor{todo}{HTML}{B3261E}
+\hypersetup{colorlinks=true,linkcolor=accent,urlcolor=accent}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\newcommand{\authorname}{Your Name}   % <- edit me
+\newcommand{\Done}{\textcolor{done}{\textbf{Done}}}
+\newcommand{\Device}{\textcolor{partial}{\textbf{Needs device test}}}
+\newcommand{\Partial}{\textcolor{partial}{\textbf{Tooling only}}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{\textbf{PitchPerfect}\\[2pt]\large Real-Time Speech Recognition and Delivery Coaching\\[2pt]\normalsize Project Progress Report}
+\author{\authorname}
+\date{29 November 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Summary}
+PitchPerfect is a local-first Flutter app (Android first) that listens while you
+rehearse a presentation, shows a live transcript, and coaches your delivery in real
+time: speaking rate, filler words, pauses, pitch variation and volume. Everything
+runs on the device, and raw microphone audio is never stored.
+
+\begin{itemize}
+  \item \textbf{Implementation:} milestones M0--M9 of 11 are implemented in code
+        (about 3{,}300 lines of Dart in 44 files under \code{lib/}).
+  \item \textbf{Quality checks:} \code{flutter analyze} reports 0 issues and
+        \code{flutter test} passes 29 of 29 tests.
+  \item \textbf{Not yet done:} on-device verification of the microphone and local
+        speech recognition, and all of milestone M10 (benchmark dataset, accuracy,
+        latency and performance measurements, user study). No measured numbers
+        exist yet.
+\end{itemize}
+
+\section{Problem and Goal}
+Students and young professionals usually rehearse presentations with no objective
+feedback. Common problems are speaking too fast or too slow, filler words, long
+pauses, a monotone voice, reading from the script, and forgetting key points.
+
+\textbf{Target users:} university students, pitch and competition participants,
+presenters and young professionals. Secondary users are teachers, speaking coaches,
+interview candidates and content creators.
+
+\textbf{Goal:} a practice coach that pairs local live transcription with lightweight
+acoustic analysis and gives clear, transparent feedback on delivery. It does not judge
+voice quality.
+
+\section{Core Features}
+\begin{itemize}
+  \item \textbf{Live transcript} with partial and final segments and timestamps
+        (English and Indonesian).
+  \item \textbf{Speaking rate (WPM)} over a 15\,s window, with zones: $<$100 slow,
+        100--130 calm, 130--170 good, 170--190 fast, $>$190 too fast.
+  \item \textbf{Filler words.} English: \emph{um, uh, like, actually, basically,
+        you know}. Indonesian: \emph{eh, emm, eee, anu, jadi, kayak, mungkin}.
+  \item \textbf{Pauses:} $<$300\,ms normal, 0.3--1\,s short, 1--3\,s intentional,
+        $>$3\,s long.
+  \item \textbf{Pitch} (YIN F0: mean, range, variation) and \textbf{volume} (RMS,
+        relative variation, low-volume periods). Volume is relative; no calibrated dB.
+  \item \textbf{Live tips}, one at a time, from sustained-condition rules: too fast
+        for 8\,s, low volume for 5\,s, monotone for 20\,s, silence over 4\,s.
+        There is a 10\,s global cooldown and a 30\,s per-type cooldown.
+  \item \textbf{Script mode:} script and keyword coverage.
+  \item \textbf{Session summary and history:} duration, transcript, average WPM,
+        fillers, long pauses, pitch statistics, a score and recommendations.
+\end{itemize}
+
+\subsection*{Delivery score (coaching indicator, not a grade)}
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Component & Weight \\
+\midrule
+Speech rate & 25\% \\
+Filler control & 20\% \\
+Pitch variation & 20\% \\
+Pause control & 15\% \\
+Volume stability & 10\% \\
+Script / keyword coverage & 10\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent If a session has no script or keywords, the coverage weight is redistributed
+over the other components.
+
+\section{Architecture}
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={draw=accent,rounded corners=2pt,fill=accent!8,align=center,
+              font=\small,minimum height=9mm,inner sep=3pt},
+  arr/.style={-{Stealth[length=2.2mm]},thick,draw=accent!80!black}]
+  \node[box] (mic) at (0,0)    {Microphone\\\scriptsize PCM16, 16\,kHz, mono};
+  \node[box] (cap) at (3.0,0)  {AudioCapture\\Service};
+  \node[box] (asr) at (6.4,1.3)  {Speech recognition\\\scriptsize Whisper-tiny int8, isolate};
+  \node[box] (dsp) at (6.4,-1.3) {Audio analysis\\\scriptsize RMS + YIN pitch, isolate};
+  \node[box,minimum width=22mm] (met) at (9.7,0) {Metrics\\Aggregator};
+  \node[box] (fb)  at (13.1,1.3)  {Feedback Engine\\\scriptsize one tip at a time};
+  \node[box] (ui)  at (13.1,0)    {Practice screen\\\scriptsize live metrics + tips};
+  \node[box] (db)  at (13.1,-1.3) {SessionRepository\\\scriptsize Drift, aggregates only};
+  \draw[arr] (mic) -- (cap);
+  \draw[arr] (cap.north) |- (asr.west);
+  \draw[arr] (cap.south) |- (dsp.west);
+  \draw[arr] (asr.east) -| ([xshift=-5mm]met.north);
+  \draw[arr] (dsp.east) -| ([xshift=-5mm]met.south);
+  \draw[arr] ([xshift=5mm]met.north) |- (fb.west);
+  \draw[arr] (met.east) -- (ui.west);
+  \draw[arr] ([xshift=5mm]met.south) |- (db.west);
+  \draw[arr] (fb.south) -- (ui.north);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{One orchestrator.} \code{PracticeSessionController} owns the session
+        lifecycle, a 250\,ms UI tick and 1\,Hz metric snapshots. On stop it finalizes
+        metrics, computes coverage and the score, and saves the session.
+  \item \textbf{Two independent consumers} read one audio stream: speech recognition
+        and DSP. Both run off the UI thread in their own isolates.
+  \item \textbf{Local ASR:} sherpa-onnx with Whisper-tiny (int8), downloaded once.
+        Whisper is offline-only, so live partials come from re-decoding the current
+        utterance about once per second. An utterance ends after 700\,ms of silence or
+        at 20\,s.
+  \item \textbf{Swappable engines} through Riverpod providers. Tests use a mock ASR
+        engine and a fake microphone.
+  \item \textbf{Privacy:} only aggregates are stored (transcript segments, 1\,Hz
+        snapshots, pause and feedback events). No raw audio, no cloud dependency.
+\end{itemize}
+
+\noindent\textbf{Stack:} Flutter (Dart 3.12), flutter\_riverpod 3.4, record 7.1,
+sherpa\_onnx 1.13, drift 2.35, fl\_chart 1.2.
+
+\section{Progress by Milestone}
+\rowcolors{2}{gray!6}{white}
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
+\toprule
+Milestone & What exists & Status \\
+\midrule
+M0 Project setup & Flutter app, Riverpod, Drift, lints; analyzer clean & \Done \\
+M1 Microphone pipeline & \code{record} capture, PCM16 to Float32 chunks & \Device \\
+M2 Mock real-time ASR & Mock engine for tests and demos & \Done \\
+M3 Speech metrics & WPM, filler detection (EN/ID), pause detection; unit tested & \Done \\
+M4 Audio DSP & RMS and YIN pitch in a DSP isolate; unit tested & \Done \\
+M5 Feedback engine & Sustained-condition rules, cooldowns; unit tested & \Done \\
+M6 Local ASR & sherpa-onnx Whisper-tiny, model manager, decode backoff & \Device \\
+M7 Session persistence & Drift tables, repository, aggregates only & \Done \\
+M8 Session summary & Result screen, charts, score, recommendations & \Done \\
+M9 Script mode & Script and keyword coverage; unit tested & \Done \\
+M10 Benchmark \& evaluation & Latency recorder, WER/CER tool, latency stats tool & \Partial \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\rowcolors{1}{}{}
+
+\noindent ``Done'' means implemented and covered by tests or the analyzer on the
+development machine. Microphone and local-ASR behavior can only be confirmed on a real
+Android device, which has not happened yet.
+
+\subsection*{Verification snapshot (29 November 2026)}
+\begin{itemize}
+  \item \code{flutter analyze}: 0 errors, 0 warnings, 0 infos.
+  \item \code{flutter test}: 29 passed, 0 failed, in 3 test files:
+    \begin{itemize}
+      \item \code{analysis\_test.dart}: fillers, WPM, pauses, YIN pitch, script coverage.
+      \item \code{feedback\_scoring\_test.dart}: feedback engine, scoring, WER.
+      \item \code{session\_flow\_test.dart}: full session lifecycle with fake engines.
+    \end{itemize}
+\end{itemize}
+
+\section{Remaining Work}
+\begin{enumerate}
+  \item \textbf{Device bring-up:} build the APK, run on an Android phone, and confirm
+        microphone capture, model download and live transcription.
+  \item \textbf{Benchmark dataset:} record test speech for quiet, noisy, fast, slow,
+        English and Indonesian conditions, following \code{docs/EVALUATION.md}.
+  \item \textbf{Accuracy:} compute WER and CER with \code{tool/wer.dart}.
+  \item \textbf{Latency and performance:} partial transcript latency (target
+        $<$2\,s), metric updates 2--5 times per second, and stable memory over sessions
+        of 10 minutes or more. Report mean, median and P95.
+  \item \textbf{User study:} short sessions with real presenters, plus a usefulness
+        questionnaire.
+  \item \textbf{Housekeeping:} tick completed items in \code{TASKS.md} (all 100 boxes
+        are still unticked), replace the template \code{README.md}, and commit the
+        pending \code{analysis\_options.yaml} change.
+\end{enumerate}
+
+\section{Risks}
+\begin{itemize}
+  \item \textbf{Accuracy of a small model:} Whisper-tiny may struggle with noise and
+        Indonesian speech. This is not measured yet.
+  \item \textbf{CPU load and latency:} re-decoding for partials is expensive on
+        low-end phones. Decode backoff limits it, but it needs measuring on a device.
+  \item \textbf{Filler ambiguity:} words such as \emph{like} or \emph{jadi} are not
+        always fillers, so counts are approximate.
+  \item \textbf{Score interpretation:} the score is a transparent heuristic and must
+        be presented as a coaching indicator, not an assessment.
+\end{itemize}
+
+\section{Future Work (post-MVP)}
+Interview mode, LLM post-session coaching, slide synchronization, a personal voice
+baseline, adaptive coaching, progress tracking and gamification, and semantic
+(embedding-based) script coverage.
+
+\end{document}
